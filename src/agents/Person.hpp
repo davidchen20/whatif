@@ -1,0 +1,95 @@
+enum class EducationLevel {
+    None,
+    Primary,
+    SomeHighSchool,
+    HighSchool,
+    Vocational,
+    Associate,
+    Bachelor,
+    Master,
+    Doctorate
+};
+
+enum class EmploymentStatus {
+    Employed,
+    Unemployed,
+    SelfEmployed,
+    Retired,
+    OutsideLaborForce
+};
+
+struct IndividualExpenses {
+    double housing = 0.0;
+    double food = 0.0;
+    double transportation = 0.0;
+    double healthcare = 0.0;
+    double education = 0.0;
+    double discretionary = 0.0;
+    double debtPayments = 0.0;
+    double taxes = 0.0;
+
+    double total() const {
+        return housing + food + transportation + healthcare
+             + education + discretionary + debtPayments + taxes;
+    }
+};
+
+struct Income {
+    double wages = 0.0;
+    double investmentIncome = 0.0;
+    double governmentTransfers = 0.0;
+    double other = 0.0;
+
+    double total() const {
+        return wages + investmentIncome + governmentTransfers + other;
+    }
+};
+
+struct BehavioralCharacteristics {
+    double propensityToConsume = 0.5; // Fraction of disposable income typically spent.
+    double riskTolerance = 0.5;       // Willingness to take financial or career risks.
+    double mobility = 0.5;            // Willingness to relocate for opportunities.
+};
+
+struct Person {
+    int id = -1;
+
+    // Finances
+    double assets = 0.0;
+    double savings = 0.0;
+    double debt = 0.0;
+
+    Income monthlyIncome;
+    IndividualExpenses monthlyExpenses;
+
+    // Personal characteristics
+    int age = 18;
+    EducationLevel education = EducationLevel::None;
+    bool isStudent = false;
+    double yearsOfExperience = 0.0;
+
+    BehavioralCharacteristics behavioralCharacteristics;
+
+    double skill = 0.0;
+    double health = 1.0;
+    double wellbeing = 0.0;
+
+    // Employment
+    EmploymentStatus employmentStatus = EmploymentStatus::OutsideLaborForce;
+    int employerId = -1;
+    double hourlyWage = 0.0;
+    double weeklyWorkHours = 0.0;
+
+    double netWorth() const {
+        return assets + savings - debt;
+    }
+
+    double cashFlow() const {
+        return monthlyIncome.total() - monthlyExpenses.total();
+    }
+
+    bool isEmployed() const {
+        return employmentStatus == EmploymentStatus::Employed
+            || employmentStatus == EmploymentStatus::SelfEmployed;
+    }
+};

@@ -1,0 +1,229 @@
+# Person Model Specification
+
+## Overview
+
+A `Person` represents an individual agent in the economic and public policy simulation. Each agent has an identity, financial state, personal characteristics, behavioral preferences, and employment state. These attributes allow the simulation to model how policies affect different individuals and how individual decisions contribute to aggregate economic outcomes.
+
+### Conventions
+
+- Time advances in monthly simulation steps.
+- Monetary values are expressed in a consistent currency (e.g., USD).
+- Income and expenses are monthly flows; assets, savings, and debt are balances at a point in time.
+- Normalized characteristics range from 0.0 to 1.0, inclusive. They are modeling abstractions, not validated measures of human ability, health, or happiness.
+- A value of `-1` represents an unassigned identifier.
+
+## EducationLevel
+
+Represents the highest completed educational qualification. Education is distinct from skill: qualifications may influence productive ability and job eligibility, but do not determine either on their own.
+
+| Value | Description |
+|---|---|
+| `None` | No completed formal educational qualification. |
+| `Primary` | Completed primary education. |
+| `SomeHighSchool` | Attended secondary education without completing high school. |
+| `HighSchool` | Completed high school or an equivalent qualification. |
+| `Vocational` | Completed vocational or trade training. |
+| `Associate` | Completed an associate degree or equivalent. |
+| `Bachelor` | Completed a bachelor's degree or equivalent. |
+| `Master` | Completed a master's degree or equivalent. |
+| `Doctorate` | Completed a doctoral degree or equivalent. |
+
+Education can affect access to jobs, skill development, earnings opportunities, education expenses, and eligibility for public programs. The categories are not necessarily a strictly ordered skill hierarchy; vocational training and academic degrees, for example, are different pathways.
+
+## EmploymentStatus
+
+Represents an individual's relationship with the labor market.
+
+| Value | Description |
+|---|---|
+| `Employed` | Works for an employer in exchange for compensation. |
+| `Unemployed` | Does not currently have a job but is actively seeking work. |
+| `SelfEmployed` | Works independently, operates a business, or earns income from contracting. |
+| `Retired` | Has withdrawn from regular employment due to retirement. |
+| `OutsideLaborForce` | Is neither working nor actively seeking work, for example a full-time student or caregiver. |
+
+A student can also be employed; student status is tracked separately. For the initial model, employment states are mutually exclusive. A more detailed model may distinguish labor-force status from retirement status.
+
+## IndividualExpenses
+
+Records an individual's expenditure and other cash outflows during one simulation month.
+
+| Member | Description |
+|---|---|
+| `housing` | Rent, property-related recurring costs, and utilities. Mortgage principal and interest are recorded in debt payments instead to avoid counting them twice. |
+| `food` | Spending on groceries, meals, and other food purchases. |
+| `transportation` | Spending on fuel, public transit, vehicle maintenance, and other transportation services. |
+| `healthcare` | Out-of-pocket medical costs, insurance premiums paid by the individual, and other healthcare expenses. |
+| `education` | Tuition, educational materials, and training expenses paid by the individual. |
+| `discretionary` | Nonessential spending, including entertainment, hobbies, and leisure purchases. |
+| `debtPayments` | Payments toward outstanding debt, including both principal repayment and interest. |
+| `taxes` | Taxes paid directly by the individual and not already included in another expense category. |
+
+All fields default to zero and should normally be nonnegative. Each payment belongs to exactly one category. Debt principal payments reduce the debt balance; interest payments do not.
+
+### `total()`
+
+Returns the sum of all expenditure categories. Although named expenses, the struct includes debt principal repayment, so its total is a measure of cash outflows rather than economic consumption.
+
+## Income
+
+Records an individual's gross cash inflows during one simulation month, before personal taxes and other expenses.
+
+| Member | Description |
+|---|---|
+| `wages` | Compensation from employment or labor, before taxes. |
+| `investmentIncome` | Cash returns from investments, such as interest and dividends. Unrealized asset appreciation is not included. |
+| `governmentTransfers` | Cash payments received from the government, such as unemployment benefits, pensions, or basic income. |
+| `other` | Cash income not captured elsewhere, such as net self-employment income or private cash transfers. |
+
+All fields default to zero. Use consistent category definitions to avoid double-counting, particularly for self-employed agents. Borrowed money is not income.
+
+### `total()`
+
+Returns the sum of monthly income categories.
+
+## BehavioralCharacteristics
+
+Represents individual preferences that influence decisions. Two agents with identical income and wealth may behave differently because their behavioral characteristics differ.
+
+| Member | Range | Description |
+|---|---|---|
+| `propensityToConsume` | [0, 1] | Tendency to spend available disposable income rather than save it. Higher values indicate greater consumption preference. |
+| `riskTolerance` | [0, 1] | Willingness to accept uncertainty or potential losses when making financial, business, or career decisions. |
+| `mobility` | [0, 1] | Willingness to relocate in response to better employment or economic opportunities. Actual relocation also depends on affordability and other constraints. |
+
+### Interpretation
+
+- **Propensity to consume:** 0 represents a preference to retain available income; 1 represents a preference to spend it. A simple implementation can apply this parameter to income remaining after taxes, required debt payments, and essential expenses when determining discretionary spending.
+- **Risk tolerance:** 0 represents strong risk aversion; 1 represents high willingness to take risks. It is a behavioral input, not a probability of success.
+- **Mobility:** 0 represents strong reluctance to relocate; 1 represents high willingness to relocate when an opportunity arises.
+
+These preferences can initially remain fixed for each person. Later, they may evolve in response to economic circumstances and life events.
+
+**Implementation note:** The supplied struct does not initialize these three fields. Explicitly initialize them during population generation or supply defaults (for example, 0.8, 0.5, and 0.5 respectively). Such defaults are illustrative assumptions, not population estimates.
+
+## Person
+
+### Identity
+
+| Member | Type | Description |
+|---|---|---|
+| `id` | `int` | Unique, stable identifier for the person within the simulation. Similar in purpose to a social security number, but generated entirely within the model and not a real identifier. Defaults to -1 until assigned. |
+
+### Financial state
+
+| Member | Type | Description |
+|---|---|---|
+| `assets` | `double` | Monetary value of non-cash assets owned by the individual, such as real estate, stocks, and business ownership. Excludes savings and is measured before subtracting liabilities. |
+| `savings` | `double` | Liquid cash balances available for spending, saving, or emergencies. Includes accessible deposits and excludes assets already counted elsewhere. |
+| `debt` | `double` | Outstanding liabilities owed by the individual, such as mortgages, student loans, and credit balances. |
+| `monthlyIncome` | `Income` | Breakdown of gross cash income received in the current simulation month. |
+| `monthlyExpenses` | `IndividualExpenses` | Breakdown of cash outflows during the current simulation month. |
+
+Balances start at zero and are populated at initialization. In a simple model, savings, assets, and debt are nonnegative. An individual who cannot cover expenses may reduce savings, sell assets, borrow, or leave an obligation unpaid, depending on the rules of the simulation.
+
+### Personal characteristics
+
+| Member | Type / range | Description |
+|---|---|---|
+| `age` | `int`, ≥ 0 | Age in completed years. Defaults to 18. Influences education, labor-force participation, health, and retirement. Retain age in months or a birth month elsewhere if individual birthdays are needed. |
+| `education` | `EducationLevel` | Highest completed educational qualification. Defaults to None. |
+| `isStudent` | `bool` | Indicates whether the individual is currently enrolled in an educational or training program. Defaults to false. |
+| `yearsOfExperience` | `double`, ≥ 0 | Accumulated work experience in years. Can increase by 1/12 for each full-time month worked, or proportionately for part-time work if desired. |
+| `behavioralCharacteristics` | `BehavioralCharacteristics` | Individual preferences that influence consumption, risk-taking, and relocation decisions. |
+| `skill` | `double`, [0, 1] | Abstract measure of economically productive ability, influenced by education, work experience, training, and skill deterioration. Affects job matching, potential wages, and productivity. |
+| `health` | `double`, [0, 1] | Abstract measure of physical health and functional ability. Higher values represent better modeled health. It may change with aging, healthcare access, living conditions, and illness. |
+| `wellbeing` | `double`, [0, 1] | Derived indicator of quality of life, influenced by financial security, health, leisure, and social conditions. Higher values represent better modeled circumstances. It should be recalculated using a documented wellbeing model. |
+
+Skill, health, and wellbeing are distinct. A highly skilled person can be unemployed, a healthy person can experience financial insecurity, and a wealthy person can have low wellbeing. These variables should not be interpreted as measures of a person's inherent worth.
+
+#### Wellbeing as a derived metric
+
+An initial prototype could calculate wellbeing as a weighted combination of normalized indicators:
+
+```text
+wellbeing = 0.35 * financialSecurity
+          + 0.30 * health
+          + 0.20 * leisure
+          + 0.15 * socialStability
+```
+
+Financial security, leisure, and social stability require separate definitions before implementing this formula. They are not currently stored as members. The weights above are illustrative, not empirically validated. Report individual indicators alongside the composite score and perform sensitivity tests on the weights before interpreting policy comparisons.
+
+### Employment
+
+| Member | Type | Description |
+|---|---|---|
+| `employmentStatus` | `EmploymentStatus` | Current labor-market classification. Defaults to OutsideLaborForce. |
+| `employerId` | `int` | Identifier of the business or organization employing this person. Defaults to -1 when there is no assigned employer. Self-employed agents may work without an external employer. |
+| `hourlyWage` | `double` | Gross hourly pay rate for wage employment. Defaults to zero. |
+| `weeklyWorkHours` | `double` | Number of hours normally worked per week. Defaults to zero. Can represent wage employment or self-employment. |
+
+For a wage-employed agent with regular hours, an approximate monthly wage is:
+
+```cpp
+monthlyIncome.wages = hourlyWage * weeklyWorkHours * (52.0 / 12.0);
+```
+
+The conversion uses an average of 52 weeks per year. Self-employed income may require a separate rule.
+
+### Member functions
+
+#### `netWorth()`
+
+Calculates the individual's financial net worth:
+
+```cpp
+return assets + savings - debt;
+```
+
+Net worth can be negative when liabilities exceed owned assets and liquid savings. It excludes future anticipated earnings.
+
+#### `cashFlow()`
+
+Calculates the monthly net cash flow:
+
+```cpp
+return monthlyIncome.total() - monthlyExpenses.total();
+```
+
+Positive cash flow leaves funds available for saving or other uses. Negative cash flow represents a financing shortfall. The result does not include borrowing, asset purchases, or asset sales unless those transactions are explicitly tracked in a separate accounting system.
+
+#### `isEmployed()`
+
+Returns true if the agent is employed or self-employed, and false otherwise.
+
+```cpp
+return employmentStatus == EmploymentStatus::Employed
+    || employmentStatus == EmploymentStatus::SelfEmployed;
+```
+
+Employment status is the authoritative source for this check. The employer ID alone cannot distinguish self-employment from unemployment.
+
+## Simulation usage
+
+A basic monthly update can follow this sequence:
+
+1. Update employment and labor income.
+2. Calculate investment income and applicable government transfers.
+3. Calculate taxes and required expenses.
+4. Determine discretionary spending from available resources and behavioral preferences.
+5. Apply cash flows to financial balances, recording lending, asset sales, and repayments separately as needed.
+6. Update education, experience, health, and other evolving characteristics.
+7. Recalculate wellbeing.
+8. Collect population-level statistics.
+
+### Example policy connections
+
+| Policy | Relevant agent attributes |
+|---|---|
+| Income taxation | Income, taxes, savings, employment behavior |
+| Universal basic income | Government transfers, consumption preferences, savings, wellbeing |
+| Minimum wage | Hourly wage, work hours, employment status |
+| Education subsidies | Education level, student status, education expenses, skill |
+| Healthcare subsidies | Healthcare expenses, health, wellbeing |
+| Student debt relief | Debt, debt payments, savings; student-specific debt must be tracked separately for targeted relief. |
+
+## Model boundaries
+
+This specification describes the initial agent data model, not a complete economic model. Actual policy effects require explicit rules for markets, government budgets, household interactions, behavior, and uncertainty. Before drawing real-world conclusions, validate the model against relevant data, test accounting consistency, and evaluate results across multiple assumptions and random seeds.
