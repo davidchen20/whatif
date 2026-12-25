@@ -1,20 +1,9 @@
 #include "Simulation.hpp"
+#include "../generators/PopulationGenerator.hpp"
 
-void Simulation::initializePopulation(int populationSize, unsigned int seed) {
-    population.clear();
-    population.resize(populationSize);
-    
-    std::mt19937 gen(seed);
-    std::uniform_real_distribution<double> real_dist(0., 1.);
-
-    for (int i = 0; i < populationSize; i++) {
-        Person& p = population[i];
-
-        p.id = i;
-        p.behavioralCharacteristics.propensityToConsume = real_dist(gen);
-        p.behavioralCharacteristics.riskTolerance = real_dist(gen);
-        p.behavioralCharacteristics.mobility = real_dist(gen);
-    }
+void Simulation::initializePopulation(int populationSize, unsigned int seed, const PopulationConfig& config) {
+    population = PopulationGenerator::generate(populationSize, seed, config);
+    currentMonth = 0;
 }
 
 void Simulation::step() {

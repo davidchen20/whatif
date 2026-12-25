@@ -227,3 +227,30 @@ A basic monthly update can follow this sequence:
 ## Model boundaries
 
 This specification describes the initial agent data model, not a complete economic model. Actual policy effects require explicit rules for markets, government budgets, household interactions, behavior, and uncertainty. Before drawing real-world conclusions, validate the model against relevant data, test accounting consistency, and evaluate results across multiple assumptions and random seeds.
+
+## Starting savings and unsecured debt
+
+The defaults in `PopulationConfig` use [U.S. Census Bureau, Wealth of Households: 2023, Table 2](https://www2.census.gov/library/publications/2025/demo/p70br-211.pdf#page=5). Amounts are in 2023 U.S. dollars.
+
+| Initial balance | Household measure | Held during 2023 | Year-end median among holders | Synthetic log standard deviation |
+|---|---|---:|---:|---:|
+| `savings` | Assets at financial institutions | 96.0% | $10,080 | 1.5 |
+| `debt` | All unsecured debts | 55.4% | $10,000 | 1.2 |
+
+Each simulated adult (18+) receives independent draws using household benchmarks. This is a development proxy. Aggregating these balances across individuals can overstate totals in multi-person households. Minors start with zero balances. Adult balances are independent of age, income and household composition.
+
+The generator treats financial institution balances as accessible cash and initializes no other assets. It excludes mortgages and auto loans along with the corresponding houses and vehicles. Starting debt is a single unsecured balance. No interest or repayment schedule is inferred.
+
+Census includes some holders with zero year-end balances. The model simplifies this by assigning zero to nonholders and a positive log-normal draw to every holder. The distribution shape, independence, spreads and use of holder medians as positive-balance medians are synthetic assumptions. A zero spread gives every holder the configured median.
+
+Pass a `PopulationConfig` as the third argument to `Simulation::initializePopulation` to override defaults. The same seed reproduces draws on the same toolchain.
+
+## Starting demographics and jobs
+
+These defaults preserve the existing population configuration. Treat the demographic and labor inputs as provisional US benchmarks pending verification of their source years and populations. The sampling rules below are synthetic.
+
+- Age is uniform within a sampled decade. The final band spans 80 through `maxAge` (100 by default). This cap applies only at initialization.
+- Education uses the configured eight weights for ages 25+. The lowest group maps to Primary, some college maps to Vocational as a proxy, and professional degrees are grouped with doctorates. For younger agents the draw is capped at the highest allowed category. Minimum ages in configuration order are 11, 15, 18, 19, 20, 22, 24 and 25. Below 11 the category is None. Ages 5–17 start as students.
+- Everyone under 16 starts outside the labor force. From age 16 onward, 61.8% participate in expectation and 4% of participants are unemployed. Older adults use the same rates. Retirement and self-employment are not separately sampled.
+- Employees draw 20 hours per week with probability 16.9%, otherwise 40. Hourly wages are independently log-normal with median $24.51 and log standard deviation 0.56. Education does not yet affect pay. Other agents have zero wages and hours. The first monthly step records earnings.
+- These are initial conditions. Aging alone does not update student status, education or jobs. A long run therefore does not model school completion or labor market transitions.

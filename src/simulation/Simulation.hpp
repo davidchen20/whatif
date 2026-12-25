@@ -1,6 +1,8 @@
+#pragma once
+
 #include "agents/Person.hpp"
+#include "config/PopulationConfig.hpp"
 #include <vector>
-#include <random>
 
 class Simulation {
     private:
@@ -8,7 +10,7 @@ class Simulation {
         int currentMonth = 0;
 
     public:
-        void initializePopulation(int populationSize, unsigned int seed);
+        void initializePopulation(int populationSize, unsigned int seed, const PopulationConfig& config = {});
         void step();
         void run(int months);
 };
