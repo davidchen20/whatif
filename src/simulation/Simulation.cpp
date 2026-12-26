@@ -4,9 +4,11 @@
 void Simulation::initializePopulation(int populationSize, unsigned int seed, const PopulationConfig& config) {
     population = PopulationGenerator::generate(populationSize, seed, config);
     currentMonth = 0;
+    flows = {};
 }
 
 void Simulation::step() {
+    flows = {};
     for (Person& p : population) {
         // Calculate employment income
         if (p.employmentStatus == EmploymentStatus::Employed) {
@@ -19,15 +21,7 @@ void Simulation::step() {
         // Calculate income tax (temporary flat tax)
         p.monthlyExpenses.taxes = p.monthlyIncome.total() * 0.20;
 
-        // Update financial state
-        double cashFlow = p.cashFlow();
-
-        if (p.savings + cashFlow >= 0.0) {
-            p.savings += cashFlow;
-        } else {
-            p.debt += -(p.savings + cashFlow);
-            p.savings = 0.0;
-        }
+        settleConsumption(p, costs, flows);
 
         // Accumulate work experience
         if (p.isEmployed()) {

@@ -12,7 +12,8 @@ void validateDistribution(double rate, double median, double spread) {
     }
 }
 
-void validateWeights(const auto& weights) {
+template <std::size_t N>
+void validateWeights(const std::array<double, N>& weights) {
     double total = 0;
     for (double weight : weights) {
         if (weight < 0) throw std::invalid_argument("Negative population weight");

@@ -2,19 +2,22 @@ cmake_minimum_required(VERSION 3.16)
 
 project(whatif LANGUAGES CXX)
 
-add_executable(whatif
-    src/main.cpp
+add_library(whatif_core
     src/simulation/Simulation.cpp
     src/generators/PopulationGenerator.cpp
+    src/systems/Consumption.cpp
 )
+target_compile_features(whatif_core PUBLIC cxx_std_20)
+target_include_directories(whatif_core PUBLIC src)
 
-target_compile_features(whatif PRIVATE cxx_std_20)
-target_include_directories(whatif PRIVATE src)
+add_executable(whatif src/main.cpp)
+target_link_libraries(whatif PRIVATE whatif_core)
 
 include(CTest)
 if(BUILD_TESTING)
-    add_executable(population_tests tests/population.cpp src/generators/PopulationGenerator.cpp)
-    target_compile_features(population_tests PRIVATE cxx_std_20)
-    target_include_directories(population_tests PRIVATE src)
-    add_test(NAME population COMMAND population_tests)
+    foreach(test_name population consumption)
+        add_executable(${test_name}_tests tests/${test_name}.cpp)
+        target_link_libraries(${test_name}_tests PRIVATE whatif_core)
+        add_test(NAME ${test_name} COMMAND ${test_name}_tests)
+    endforeach()
 endif()

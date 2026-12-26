@@ -254,3 +254,11 @@ These defaults preserve the existing population configuration. Treat the demogra
 - Everyone under 16 starts outside the labor force. From age 16 onward, 61.8% participate in expectation and 4% of participants are unemployed. Older adults use the same rates. Retirement and self-employment are not separately sampled.
 - Employees draw 20 hours per week with probability 16.9%, otherwise 40. Hourly wages are independently log-normal with median $24.51 and log standard deviation 0.56. Education does not yet affect pay. Other agents have zero wages and hours. The first monthly step records earnings.
 - These are initial conditions. Aging alone does not update student status, education or jobs. A long run therefore does not model school completion or labor market transitions.
+
+## Monthly consumption
+
+Pass a `LivingCosts` value to the Simulation constructor to change these synthetic monthly amounts per adult. The defaults are $900 housing, $300 food, $150 transportation, $100 healthcare and $0 additional education costs for adult students. The $1,450 total is a test scenario without empirical calibration. Minors have no modeled essential expenses until they turn 18. Household support and dependent costs are omitted.
+
+After the current flat tax and essential expenses, each person spends their propensity to consume times any positive income remaining. This includes working minors. Surpluses enter savings. Shortfalls use savings first, then unlimited unsecured borrowing. No interest, repayments or credit limits apply. Adults without income can therefore accumulate substantial debt, particularly because jobs do not yet change.
+
+The latest month's `Simulation::monthlyFlows()` groups employers, sellers, lenders and tax recipients into one external sector. Its cash change offsets the change in personal savings. Loans issued equal the increase in personal debt and represent new claims by lenders. Flows reset each month and on population initialization.

@@ -1,0 +1,37 @@
+#include "Consumption.hpp"
+#include <algorithm>
+#include <cmath>
+#include <stdexcept>
+
+void LivingCosts::validate() const {
+    for (double amount : {housing, food, transportation, healthcare, studentEducation}) {
+        if (!std::isfinite(amount) || amount < 0)
+            throw std::invalid_argument("Monthly living costs must be finite and nonnegative");
+    }
+}
+
+void settleConsumption(Person& p, const LivingCosts& costs, MonthlyFlows& flows) {
+    auto& expenses = p.monthlyExpenses;
+    // Taxes are already calculated. No debt service is scheduled yet.
+    const bool adult = p.age >= 18;
+    expenses.housing = adult ? costs.housing : 0;
+    expenses.food = adult ? costs.food : 0;
+    expenses.transportation = adult ? costs.transportation : 0;
+    expenses.healthcare = adult ? costs.healthcare : 0;
+    expenses.education = adult && p.isStudent ? costs.studentEducation : 0;
+    expenses.discretionary = 0;
+    const double surplus = std::max(0.0, p.cashFlow());
+    expenses.discretionary = surplus * std::clamp(
+        p.behavioralCharacteristics.propensityToConsume, 0.0, 1.0);
+
+    const double remaining = p.savings + p.cashFlow();
+    const double borrowed = std::max(0.0, -remaining);
+    p.savings = std::max(0.0, remaining);
+    p.debt += borrowed;
+
+    flows.incomePaid += p.monthlyIncome.total();
+    flows.taxesReceived += expenses.taxes;
+    flows.purchasesReceived += expenses.housing + expenses.food + expenses.transportation
+                            + expenses.healthcare + expenses.education + expenses.discretionary;
+    flows.loansIssued += borrowed;
+}
