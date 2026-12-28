@@ -261,4 +261,6 @@ Pass a `LivingCosts` value to the Simulation constructor to change these synthet
 
 After the current flat tax and essential expenses, each person spends their propensity to consume times any positive income remaining. This includes working minors. Surpluses enter savings. Shortfalls use savings first, then unlimited unsecured borrowing. No interest, repayments or credit limits apply. Adults without income can therefore accumulate substantial debt, particularly because jobs do not yet change.
 
-The latest month's `Simulation::monthlyFlows()` groups employers, sellers, lenders and tax recipients into one external sector. Its cash change offsets the change in personal savings. Loans issued equal the increase in personal debt and represent new claims by lenders. Flows reset each month and on population initialization.
+The latest month's `Simulation::monthlyFlows()` groups employers, sellers and lenders into one external sector. Taxes and transfers move cash between people and government. Only wages, investment income and other private income count as external income. External lenders fund personal borrowing and any government deficit remaining after drawing down the treasury. Flows reset each month and on population initialization.
+
+Each month, the change in personal savings plus the change in treasury cash plus the external cash change should equal zero, within rounding error.

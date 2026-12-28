@@ -29,8 +29,9 @@ void settleConsumption(Person& p, const LivingCosts& costs, MonthlyFlows& flows)
     p.savings = std::max(0.0, remaining);
     p.debt += borrowed;
 
-    flows.incomePaid += p.monthlyIncome.total();
-    flows.taxesReceived += expenses.taxes;
+    // Taxes and transfers stay between people and the modeled government.
+    flows.incomePaid += p.monthlyIncome.wages + p.monthlyIncome.investmentIncome
+                      + p.monthlyIncome.other;
     flows.purchasesReceived += expenses.housing + expenses.food + expenses.transportation
                             + expenses.healthcare + expenses.education + expenses.discretionary;
     flows.loansIssued += borrowed;

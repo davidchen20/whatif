@@ -5,9 +5,16 @@ void Simulation::initializePopulation(int populationSize, unsigned int seed, con
     population = PopulationGenerator::generate(populationSize, seed, config);
     currentMonth = 0;
     flows = {};
+    government = {};
+}
+
+void Simulation::updatePolicy(const PolicyConfig& policy) {
+    this->policy = policy;
 }
 
 void Simulation::step() {
+    FiscalSystem::beginMonth(government);
+
     flows = {};
     for (Person& p : population) {
         // Calculate employment income
@@ -18,9 +25,8 @@ void Simulation::step() {
             p.monthlyIncome.wages = 0.0;
         }
 
-        // Calculate income tax (temporary flat tax)
-        p.monthlyExpenses.taxes = p.monthlyIncome.total() * 0.20;
-
+        // taxes and benefits stuff
+        FiscalSystem::applyPolicies(p, government, policy);
         settleConsumption(p, costs, flows);
 
         // Accumulate work experience
@@ -33,6 +39,10 @@ void Simulation::step() {
             p.age++;
         }
     }
+
+    const double previousDebt = government.debt;
+    FiscalSystem::settleBudget(government);
+    flows.governmentLoansIssued = government.debt - previousDebt;
 
     currentMonth++;
 }

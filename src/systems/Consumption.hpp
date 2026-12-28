@@ -13,15 +13,15 @@ struct LivingCosts {
     void validate() const;
 };
 
-// Flows between people and the external sector during one month.
+// Flows between people or government and the external sector during one month.
 struct MonthlyFlows {
     double incomePaid = 0;
-    double taxesReceived = 0;
+    double governmentLoansIssued = 0;
     double purchasesReceived = 0;
     double loansIssued = 0;
 
     double externalCashChange() const {
-        return taxesReceived + purchasesReceived - incomePaid - loansIssued;
+        return purchasesReceived - incomePaid - loansIssued - governmentLoansIssued;
     }
 };
 

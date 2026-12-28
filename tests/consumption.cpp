@@ -17,7 +17,7 @@ int main() {
     check(p.monthlyExpenses.discretionary, 275);
     check(p.savings, 275);
     check(flows.purchasesReceived, 1725);
-    check(flows.externalCashChange(), -275);
+    check(flows.externalCashChange(), -775);
 
     p.monthlyIncome = {};
     p.monthlyExpenses.taxes = 0;
@@ -45,16 +45,44 @@ int main() {
             savings += person.savings;
             debt += person.debt;
         }
+        const auto before = sim.getGovernment();
+        if (month == 1) {
+            PolicyConfig policy;
+            policy.ubiEnabled = true;
+            policy.monthlyUBI = 2000;
+            policy.incomeTaxRate = 0;
+            sim.updatePolicy(policy);
+        }
         sim.step();
+        const auto& after = sim.getGovernment();
+        double taxes = 0, transfers = 0;
         for (const auto& person : sim.people()) {
             savings -= person.savings;
             debt -= person.debt;
+            taxes += person.monthlyExpenses.taxes;
+            transfers += person.monthlyIncome.governmentTransfers;
         }
-        check(sim.monthlyFlows().externalCashChange(), savings);
+        check(after.totalRevenue(), taxes);
+        check(after.totalExpenditure(), transfers);
+        check(sim.monthlyFlows().governmentLoansIssued, after.debt - before.debt);
+        check(sim.monthlyFlows().externalCashChange() + after.treasury - before.treasury, savings);
         check(sim.monthlyFlows().loansIssued, -debt);
     }
     sim.initializePopulation(1000, 42);
     check(sim.monthlyFlows().purchasesReceived, 0);
+    check(sim.getGovernment().debt, 0);
+
+    // One adult, no wages or benefits other than UBI. The lender funds the entire transfer.
+    PopulationConfig adults;
+    adults.ageWeights = {0, 0, 0, 1};
+    adults.laborForceParticipation = 0;
+    sim.initializePopulation(1, 42, adults);
+    const double opening = sim.people()[0].savings;
+    sim.step();
+    check(sim.monthlyFlows().incomePaid, 0);
+    check(sim.monthlyFlows().governmentLoansIssued, 2000);
+    check(sim.getGovernment().debt, 2000);
+    check(sim.people()[0].savings - opening + sim.monthlyFlows().externalCashChange(), 0);
     costs.food = -1;
     try {
         Simulation invalid(costs);

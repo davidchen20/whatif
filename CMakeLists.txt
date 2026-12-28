@@ -6,6 +6,7 @@ add_library(whatif_core
     src/simulation/Simulation.cpp
     src/generators/PopulationGenerator.cpp
     src/systems/Consumption.cpp
+    src/systems/FiscalSystem.cpp
 )
 target_compile_features(whatif_core PUBLIC cxx_std_20)
 target_include_directories(whatif_core PUBLIC src)
