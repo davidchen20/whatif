@@ -5,11 +5,12 @@
 #include "config/PolicyConfig.hpp"
 #include "config/PopulationConfig.hpp"
 #include "systems/Consumption.hpp"
-#include "systems/FiscalSystem.hpp"
+#include "statistics/Statistics.hpp"
 #include <vector>
 
 class Simulation {
     private:
+        std::vector<MonthlyStatistics> history;
         std::vector<Person> population;
         Government government;
         PolicyConfig policy;
@@ -28,4 +29,7 @@ class Simulation {
         void updatePolicy(const PolicyConfig& policy);
         void step();
         void run(int months);
+        MonthlyStatistics collectStatistics() const;
+
+        void exportCsv() const;
 };

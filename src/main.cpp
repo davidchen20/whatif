@@ -6,5 +6,7 @@ int main() {
     sim.initializePopulation(10000, 42);
     sim.run(120);
 
+    sim.exportCsv();
+    
     return 0;
 }
