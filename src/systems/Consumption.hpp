@@ -32,6 +32,8 @@ struct LivingCosts {
     double studentEducation = 0;
     int monthsPerLivingStandardChange = 3;
 
+    std::array<double, 3> utilities{};
+
     void validate() const;
     IndividualExpenses essentials(IncomeBracket bracket) const;
 };
@@ -44,9 +46,14 @@ struct MonthlyFlows {
     double loansIssued = 0;
     double loanRepayments = 0;
 
+    double housingCostsAvoided = 0; // Comparison with individual housing charges.
+    double supportPaid = 0; // Internal transfers, counted once.
+
     double externalCashChange() const {
         return purchasesReceived + loanRepayments - incomePaid - loansIssued - governmentLoansIssued;
     }
 };
 
+void prepareConsumption(Person&, const LivingCosts&, double tuition);
+void settlePreparedConsumption(Person&, MonthlyFlows&);
 void settleConsumption(Person& person, const LivingCosts& costs, MonthlyFlows& flows, double tuition = 0);

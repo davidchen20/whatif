@@ -1,4 +1,6 @@
 #include "Simulation.hpp"
+#include "generators/HouseholdGenerator.hpp"
+#include "systems/HouseholdSystem.hpp"
 #include "systems/FinancialShockSystem.hpp"
 #include "systems/EducationSystem.hpp"
 #include "systems/FiscalSystem.hpp"
@@ -9,7 +11,8 @@
 
 void Simulation::initializePopulation(int populationSize, unsigned int seed,
             const PopulationConfig& populationConfig, const EmploymentConfig& employmentConfig,
-            const EducationConfig& educationConfig, const FinancialShockConfig& shockConfig) {
+            const EducationConfig& educationConfig, const FinancialShockConfig& shockConfig,
+            std::optional<HouseholdConfig> households) {
     shockConfig.validate();
     educationConfig.validate();
     education = educationConfig;
@@ -30,7 +33,23 @@ void Simulation::initializePopulation(int populationSize, unsigned int seed,
     shockRng.seed(shockSeed);
     employment = employmentConfig;
     rng.seed(seed);
-    population = PopulationGenerator::generate(populationSize, seed, populationConfig, employment);
+    if (households) {
+        ScenarioConfig scenario;
+        scenario.population = populationConfig;
+        scenario.employment = employment;
+        scenario.households = *households;
+        auto generated = HouseholdGenerator::generate(populationSize, seed, scenario);
+        population = std::move(generated.people);
+        homes = std::move(generated.households);
+        links = std::move(generated.relationships);
+        std::seed_seq supportSeed{seed, 9u};
+        supportRng.seed(supportSeed);
+    } else {
+        population = PopulationGenerator::generate(populationSize, seed, populationConfig, employment);
+        homes.clear();
+        links.clear();
+    }
+    householdConfig = std::move(households);
     currentMonth = 0;
     flows = {};
     government = {};
@@ -61,7 +80,14 @@ void Simulation::step() {
     for (Person& p : population) {
         FiscalSystem::applyPolicies(p, government, policy);
         FinancialShockSystem::applyShocks(p, shocks, shockRng);
-        settleConsumption(p, costs, flows, EducationSystem::tuition(p, education));
+    }
+    if (householdConfig)
+        HouseholdSystem::settleMonth(population, homes, links, *householdConfig, costs, education, flows, supportRng);
+    else
+        for (auto& p : population)
+            settleConsumption(p, costs, flows, EducationSystem::tuition(p, education));
+
+    for (auto& p : population) {
 
         // Accumulate work experience
         if (p.isEmployed()) {
@@ -91,7 +117,7 @@ void Simulation::run(int months) {
 }
 
 MonthlyStatistics Simulation::collectStatistics() const {
-    return StatisticsSystem::collect(population, government, flows, currentMonth);
+    return StatisticsSystem::collect(population, government, flows, currentMonth, homes);
 }
 
 void Simulation::exportCsv(const std::filesystem::path& filename) const {

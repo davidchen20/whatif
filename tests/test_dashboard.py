@@ -37,3 +37,48 @@ class DashboardTests(unittest.TestCase):
         self.assertFalse(app.exception)
         self.assertEqual(len(app.get("plotly_chart")), 4)
         self.assertEqual(app.session_state["run"][3], 3)
+
+    def test_wealth_indicators(self):
+        app = AppTest.from_file(str(ANALYSIS / "dashboard.py"), default_timeout=20).run()
+        app.radio[0].set_value("New experiment").run()
+        for control in app.number_input:
+            if control.label in ("People", "Months"):
+                control.set_value(12)
+        app.button[0].click().run()
+        app.segmented_control[0].set_value("Wealth").run()
+        self.assertFalse(app.exception)
+        labels = set(app.dataframe[0].value["Indicator"])
+        self.assertTrue({"Adult median net worth", "People with negative net worth",
+                         "Adults with income below essentials"}.issubset(labels))
+
+    def test_household_dashboard(self):
+        app = AppTest.from_file(str(ANALYSIS / "dashboard.py"), default_timeout=20).run()
+        app.radio[0].set_value("New experiment").run()
+        for control in app.number_input:
+            if control.label in ("People", "Months"):
+                control.set_value(20)
+        app.button[0].click().run()
+        app.segmented_control[0].set_value("Households").run()
+        self.assertFalse(app.exception)
+        table = app.dataframe[0].value.set_index("Indicator")
+        self.assertEqual(len(table), 10)
+        self.assertTrue(table.loc["Households below essentials", "Change"].endswith(" pp"))
+        self.assertEqual(table.loc["Households", "Change"], "0")
+        self.assertIn("$", table.loc["Monthly support between people", "Baseline"])
+        app.segmented_control[0].set_value("Person").run()
+        self.assertIn("net_support", app.dataframe[1].value.columns)
+        app.toggle[0].set_value(False)
+        app.button[0].click().run()
+        self.assertFalse(app.exception)
+        self.assertNotIn("Households", app.segmented_control[0].options)
+        self.assertNotIn("net_support", app.dataframe[1].value.columns)
+
+    def test_saved_household_comparison(self):
+        app = AppTest.from_file(str(ANALYSIS / "dashboard.py"), default_timeout=20).run()
+        app.segmented_control[0].set_value("Households").run()
+        self.assertFalse(app.exception)
+        self.assertEqual(len(app.get("plotly_chart")), 10)
+        self.assertEqual(len(app.dataframe[1].value), 120)
+        app.selectbox[0].select("baseline.csv").run()
+        self.assertFalse(app.exception)
+        self.assertNotIn("Households", app.segmented_control[0].options)

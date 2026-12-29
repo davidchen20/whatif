@@ -29,6 +29,7 @@ enum class EmploymentStatus {
 
 struct IndividualExpenses {
     double housing = 0.0;
+    double utilities = 0.0;
     double food = 0.0;
     double transportation = 0.0;
     double healthcare = 0.0;
@@ -39,7 +40,7 @@ struct IndividualExpenses {
     double unexpected = 0.0;
 
     double total() const {
-        return housing + food + transportation + healthcare
+        return housing + utilities + food + transportation + healthcare
              + education + discretionary + debtPayments + taxes + unexpected;
     }
 };
@@ -73,6 +74,8 @@ struct Person {
     double savings = 0.0;
     double debt = 0.0;
 
+    double netSupport = 0; // Person-to-person support only, included in householdTransfer.
+    double householdTransfer = 0; // Net internal support and joint account transfers this month.
     Income monthlyIncome;
     IndividualExpenses monthlyExpenses;
 
@@ -101,7 +104,7 @@ struct Person {
     }
 
     double cashFlow() const {
-        return monthlyIncome.total() - monthlyExpenses.total();
+        return monthlyIncome.total() - monthlyExpenses.total() + householdTransfer;
     }
 
     bool isEmployed() const {

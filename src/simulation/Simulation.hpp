@@ -1,5 +1,6 @@
 #pragma once
 
+#include "config/ScenarioConfig.hpp"
 #include "config/EducationConfig.hpp"
 #include "config/FinancialShockConfig.hpp"
 #include "agents/Person.hpp"
@@ -17,6 +18,10 @@ class Simulation {
     private:
         std::vector<MonthlyStatistics> history;
         std::vector<Person> population;
+        std::vector<Household> homes;
+        std::vector<Relationship> links;
+        std::mt19937 supportRng;
+        std::optional<HouseholdConfig> householdConfig;
         Government government;
         PolicyConfig policy;
         EmploymentConfig employment;
@@ -35,11 +40,14 @@ class Simulation {
         explicit Simulation(const LivingCosts& settings) : costs(settings) { costs.validate(); }
         const MonthlyFlows& monthlyFlows() const { return flows; }
         const std::vector<Person>& people() const { return population; }
+        const std::vector<Household>& households() const { return homes; }
+        const std::vector<Relationship>& relationships() const { return links; }
         const Government& getGovernment() const { return government; }
 
         void initializePopulation(int populationSize, unsigned int seed,
             const PopulationConfig& populationConfig = {}, const EmploymentConfig& employmentConfig = {},
-            const EducationConfig& educationConfig = {}, const FinancialShockConfig& shockConfig = {});
+            const EducationConfig& educationConfig = {}, const FinancialShockConfig& shockConfig = {},
+            std::optional<HouseholdConfig> households = std::nullopt);
         void updatePolicy(const PolicyConfig& policy);
         void step();
         void run(int months);

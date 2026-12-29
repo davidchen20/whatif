@@ -16,26 +16,54 @@ h1,h2,h3{letter-spacing:-.035em}
 </style>""", unsafe_allow_html=True)
 
 COLORS = ["#087e79", "#c75a29"]
-RATES = {"unemployment_rate", "labor_force_participation_rate", "savings_rate", "share_in_debt"}
-COUNTS = {"population", "employed", "unemployed", "outside_labor_force", "retired", "students", "age"}
+RATES = {"household_essentials_shortfall_rate", "adult_shortfall_after_support_rate",
+         "share_negative_net_worth", "adult_essentials_shortfall_rate",
+         "unemployment_rate", "labor_force_participation_rate", "savings_rate", "share_in_debt"}
+COUNTS = {"households", "mean_household_size", "population", "employed", "unemployed", "outside_labor_force", "retired", "students", "age"}
 VIEWS = {
     "Overview": ["median_net_worth", "unemployment_rate", "gini_coefficient", "government_debt"],
+    "Households": ["household_essentials_shortfall_rate", "median_household_net_worth",
+                   "adult_essentials_shortfall_rate", "adult_shortfall_after_support_rate",
+                   "housing_costs_avoided", "support_paid", "joint_savings", "joint_debt",
+                   "households", "mean_household_size"],
     "Employment": ["employed", "unemployed", "labor_force_participation_rate", "outside_labor_force", "retired", "unemployment_rate"],
-    "Wealth": ["total_savings", "total_debt", "median_net_worth", "share_in_debt", "mean_savings", "median_savings", "mean_debt", "median_debt"],
+    "Wealth": ["median_net_worth", "adult_median_net_worth", "share_negative_net_worth",
+               "adult_essentials_shortfall_rate", "total_savings", "total_debt", "share_in_debt", "mean_savings", "median_savings", "mean_debt", "median_debt"],
     "Income": ["mean_income", "median_income", "disposable_income", "savings_rate", "total_consumption", "unexpected_expenses", "total_income", "gini_coefficient"],
     "Government": ["government_debt", "budget_balance", "tax_revenue", "government_expenditure", "ubi_expenditure", "unemployment_expenditure"],
     "Education": ["students", "population"],
-    "Person": ["net_worth", "debt", "income", "spending", "savings", "taxes", "transfers", "unexpected_expenses", "debt_payments", "age"],
+    "Person": ["net_worth", "debt", "income", "spending", "housing_contribution", "net_support", "net_joint_transfer", "savings", "taxes", "transfers", "unexpected_expenses", "debt_payments", "age"],
+}
+
+
+HOUSEHOLD_LABELS = {
+    "household_essentials_shortfall_rate": "Households below essentials",
+    "adult_shortfall_after_support_rate": "Adults below essentials after support",
+    "housing_costs_avoided": "Monthly housing costs avoided",
+    "support_paid": "Monthly support between people",
+    "mean_household_size": "People per household",
+    "net_support": "Support received minus support paid",
+    "net_joint_transfer": "Net transfers from joint accounts",
 }
 
 
 def label(key):
+    if key in HOUSEHOLD_LABELS:
+        return HOUSEHOLD_LABELS[key]
+    if key == "share_negative_net_worth":
+        return "People with negative net worth"
+    if key == "adult_essentials_shortfall_rate":
+        return "Adults with income below essentials"
+    if key == "median_net_worth":
+        return "Median net worth (all ages)"
     return key.replace("_", " ").capitalize().replace("Ubi ", "UBI ").replace("Gini coefficient", "Income Gini")
 
 
 def display(key, x):
     if key in RATES:
         return f"{x:.2%}"
+    if key == "mean_household_size":
+        return f"{x:,.2f}"
     if key in COUNTS:
         return f"{x:,.1f}" if x % 1 else f"{x:,.0f}"
     if key == "gini_coefficient":
@@ -65,7 +93,7 @@ def plot(frames, key):
                       yaxis=dict(automargin=True, tickfont_color="#78899b", gridcolor="rgba(110,130,150,.18)", nticks=5,
                                  tickformat=".1%" if key in RATES else ".3f" if key == "gini_coefficient" else "~s",
                                  tickprefix="" if key in RATES | COUNTS | {"gini_coefficient"} else "$"))
-    st.plotly_chart(fig, width="stretch", theme=None, config={"displayModeBar": False})
+    st.plotly_chart(fig, key=f"plot-{key}", width="stretch", theme=None, config={"displayModeBar": False})
 
 
 def color_to_rgba(color):
@@ -75,6 +103,9 @@ def color_to_rgba(color):
 def run_controls():
     st.subheader("Run a comparison")
     st.caption("Compare the default economy with your settings using matching seeds.")
+    households = st.toggle("Model households", value=True,
+                           help="Both scenarios share the same starting families, bills and joint accounts. "
+                                "Turn off to use the original individual model.")
     population = st.number_input("People", 1, 100000, 10000)
     months = st.number_input("Months", 1, 600, 120)
     seed = st.number_input("Starting seed", 0, 2**32 - 51, 42)
@@ -98,7 +129,7 @@ def run_controls():
                 runs = []
                 for i in range(count):
                     progress.progress((index * count + i) / (2 * count), text=f"{name} · seed {seed+i}")
-                    runs.append(simulate(population, months, seed+i, person, config))
+                    runs.append(simulate(population, months, seed+i, person, config, households=households))
                 for j in range(2):
                     groups[j][name] = pd.concat([pair[j] for pair in runs], ignore_index=True)
             st.session_state.run = (groups, person, seed, count, settings, population, months)
@@ -116,9 +147,13 @@ with st.sidebar:
         if not files:
             st.info("Run a new experiment to generate data.")
             st.stop()
-        first = st.selectbox("Reference", files, format_func=lambda f: f.name)
+        preferred = next((i for i, f in enumerate(files) if f.stem == "household_baseline"), 0)
+        first = st.selectbox("Reference", files, index=preferred, format_func=lambda f: f.name)
         others = [f for f in files if f != first]
-        second = st.selectbox("Compare with", [None, *others], index=int(bool(others)),
+        partner = {"baseline": "ubi", "ubi": "baseline", "household_baseline": "household_ubi",
+                   "household_ubi": "household_baseline"}.get(first.stem)
+        default = next((i for i, f in enumerate(others, 1) if f.stem == partner), 0)
+        second = st.selectbox("Compare with", [None, *others], index=default,
                               format_func=lambda f: f.name if f else "No comparison")
         frames = {}
         for path in filter(None, [first, second]):
@@ -126,7 +161,9 @@ with st.sidebar:
                 data = pd.read_csv(path)
                 if "month" not in data or data.empty:
                     raise ValueError("Expected monthly simulation rows")
-                frames[path.stem if path.stem != "ubi" else "UBI"] = data
+                name = {"ubi": "UBI", "household_baseline": "Household baseline",
+                        "household_ubi": "Household UBI"}.get(path.stem, path.stem)
+                frames[name] = data
             except (OSError, ValueError) as error:
                 st.error(f"{path.name} · {error}")
                 st.stop()
@@ -148,7 +185,16 @@ if live:
 else:
     st.caption("Monthly simulation results · Select New experiment in the sidebar to test a policy.")
 
-views = [v for v in VIEWS if live or v != "Person"]
+modes = {"households" in df for df in frames.values()}
+if len(modes) > 1:
+    st.warning("Only one export includes households. Starting wealth and living costs may differ. "
+               "Select two household exports to compare household metrics.")
+elif True in modes:
+    st.caption("Household model · Joint balances are split equally among adults in population wealth metrics.")
+elif live:
+    st.caption("Individual model · Enable Model households and rerun for shared finances.")
+
+views = [v for v in VIEWS if (live or v != "Person") and (v != "Households" or modes == {True})]
 view = st.segmented_control("View", views, default="Overview", required=True, label_visibility="collapsed")
 if view == "Person":
     chosen = st.selectbox(f"Person {person} · select seed", range(seed, seed + count))
@@ -161,6 +207,21 @@ common = set.intersection(*(set(df.columns) for df in frames.values()))
 metrics = [m for m in VIEWS[view] if m in common]
 if view == "Overview" and len(metrics) < 4:
     metrics = [m for m in ["total_savings", "total_debt", "employed", "government_debt"] if m in common]
+if view == "Households":
+    st.caption("A household falls short when combined after-tax income cannot cover housing, utilities, "
+               "food, transportation and healthcare. Each household counts once. Net worth includes joint balances.")
+    st.caption("The two adult rates compare assigned essentials with income before and after net support. "
+               "They exclude joint withdrawals and loans. Housing costs avoided compare actual charges with "
+               "separate housing for each adult at their current living standard.")
+if view == "Person" and "net_support" in common:
+    st.caption("Personal net worth excludes joint accounts. Positive transfers are money received. "
+               "Joint transfers include withdrawals and borrowing, less deposits.")
+if view == "Wealth":
+    if "adult_median_net_worth" in common:
+        st.caption("Adults are 18+. Negative net worth covers all ages. Essentials include housing, utilities, food, "
+                   "transportation and healthcare. Income includes transfers and excludes taxes.")
+    else:
+        st.info("Select newer exports or run a new experiment to see the adult and hardship indicators.")
 if not metrics:
     st.info("These files lack metrics for this view. Select a newer export.")
     st.stop()

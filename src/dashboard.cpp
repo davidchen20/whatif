@@ -18,15 +18,21 @@ int main() try {
         throw std::invalid_argument("Invalid dashboard run settings");
 
     policy.ubiEnabled = policy.monthlyUBI > 0;
+    bool households = false;
+    if (!(std::cin >> households) && !std::cin.eof())
+        throw std::invalid_argument("Invalid household mode");
     Simulation sim;
-    sim.initializePopulation(population, seed, {}, jobs);
+    sim.initializePopulation(population, seed, {}, jobs, {}, {},
+                             households ? std::optional{HouseholdConfig{}} : std::nullopt);
     sim.updatePolicy(policy);
     std::ofstream out;
     out.exceptions(std::ios::badbit | std::ios::failbit);
     out.open("person.csv");
     out << std::setprecision(15)
         << "month,age,employment,student,income,taxes,transfers,spending,unexpected_expenses,"
-           "debt_payments,savings,debt,net_worth\n";
+           "debt_payments,savings,debt,net_worth";
+    if (households) out << ",net_support,housing_contribution,net_joint_transfer";
+    out << '\n';
     constexpr const char* statuses[] = {"Employed", "Unemployed", "Self-employed", "Retired", "Outside labor force"};
     for (int i = 0; i < months; ++i) {
         sim.step();
@@ -36,7 +42,10 @@ int main() try {
             << ',' << p.isStudent << ',' << p.monthlyIncome.total() << ',' << e.taxes
             << ',' << p.monthlyIncome.governmentTransfers << ',' << e.total() - e.taxes - e.debtPayments
             << ',' << e.unexpected << ',' << e.debtPayments << ',' << p.savings << ',' << p.debt
-            << ',' << p.netWorth() << '\n';
+            << ',' << p.netWorth();
+        if (households)
+            out << ',' << p.netSupport << ',' << e.housing << ',' << p.householdTransfer - p.netSupport;
+        out << '\n';
     }
     out.close();
     sim.exportCsv();

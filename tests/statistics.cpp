@@ -10,6 +10,9 @@ void check(double actual, double expected, const char* metric) {
 
 int main() {
     const auto empty = StatisticsSystem::collect({}, {}, {}, 0);
+    check(empty.adultMedianNetWorth, 0, "empty adult median");
+    check(empty.shareNegativeNetWorth, 0, "empty negative wealth share");
+    check(empty.adultEssentialsShortfallRate, 0, "empty affordability rate");
     check(empty.meanIncome, 0, "empty mean");
     check(empty.medianNetWorth, 0, "empty median");
     check(empty.unemploymentRate, 0, "empty labor force");
@@ -30,6 +33,11 @@ int main() {
     people[2].debt = 30;
     people[3].age = 12;
     people[3].isStudent = true;
+    people[0].monthlyExpenses.housing = 251; // More than after-tax income, despite savings.
+    people[1].monthlyExpenses.food = 100; // Exactly covered by transfers.
+    people[1].monthlyExpenses.unexpected = 200;
+    people[2].monthlyExpenses.education = 200;
+    people[3].monthlyExpenses.housing = 50; // Excluded from the adult denominator.
     Government government;
     government.incomeTaxRevenue = 50;
     government.unemploymentExpenditure = 80;
@@ -54,9 +62,20 @@ int main() {
     check(s.medianDebt, 15, "median debt");
     check(s.shareInDebt, 0.5, "share in debt");
     check(s.medianNetWorth, -10, "negative median net worth");
+    check(s.adultMedianNetWorth, -20, "adult median excludes child");
+    check(s.shareNegativeNetWorth, 0.5, "negative wealth excludes zero balances");
+    check(s.adultEssentialsShortfallRate, 1.0 / 3, "shortfall uses after-tax income and core costs");
     check(s.budgetBalance, -50, "deficit");
     check(s.governmentExpenditure, 100, "benefits");
 
+    people[0].debt = 50; // Still positive net worth.
+    people[3].age = 18;
+    people[3].monthlyExpenses = {.transportation = 30, .healthcare = 20};
+    const auto adults = StatisticsSystem::collect(people, government, flows, 7);
+    check(adults.adultMedianNetWorth, -10, "even adult median");
+    check(adults.shareNegativeNetWorth, 0.5, "debt alone does not imply negative wealth");
+    check(adults.adultEssentialsShortfallRate, 0.5, "age 18 included");
+    people[0].debt = 0;
     people.resize(3);
     for (auto& p : people) p.monthlyIncome = {.wages = 100};
     const auto equal = StatisticsSystem::collect(people, {}, {}, 8);

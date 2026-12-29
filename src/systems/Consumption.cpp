@@ -11,7 +11,7 @@ void LivingCosts::validate() const {
         if (!std::isfinite(amount) || amount < 0)
             throw std::invalid_argument("Monthly living costs must be finite and nonnegative");
     };
-    for (const auto* category : {&housing, &food, &transportation, &healthcare})
+    for (const auto* category : {&housing, &utilities, &food, &transportation, &healthcare})
         for (double amount : *category) validateAmount(amount);
     validateAmount(studentEducation);
 }
@@ -19,7 +19,7 @@ void LivingCosts::validate() const {
 IndividualExpenses LivingCosts::essentials(IncomeBracket bracket) const {
     const auto i = static_cast<std::size_t>(bracket);
     if (i >= housing.size()) throw std::invalid_argument("Invalid income bracket");
-    return {.housing = housing.at(i), .food = food.at(i),
+    return {.housing = housing.at(i), .utilities = utilities.at(i), .food = food.at(i),
             .transportation = transportation.at(i), .healthcare = healthcare.at(i)};
 }
 
@@ -40,6 +40,13 @@ void adjustLivingStandard(Person& p, int monthsPerStep) {
 }
 
 void settleConsumption(Person& p, const LivingCosts& costs, MonthlyFlows& flows, double tuition) {
+    prepareConsumption(p, costs, tuition);
+    settlePreparedConsumption(p, flows);
+}
+
+void prepareConsumption(Person& p, const LivingCosts& costs, double tuition) {
+    p.netSupport = 0;
+    p.householdTransfer = 0;
     auto& expenses = p.monthlyExpenses;
     // Preserve this month's taxes and shocks when clearing previous spending.
     const double unexpected = expenses.unexpected;
@@ -50,9 +57,14 @@ void settleConsumption(Person& p, const LivingCosts& costs, MonthlyFlows& flows,
     expenses.taxes = taxes;
     expenses.unexpected = unexpected;
     expenses.education = tuition + (adult && p.isStudent ? costs.studentEducation : 0);
+}
+
+void settlePreparedConsumption(Person& p, MonthlyFlows& flows) {
+    auto& expenses = p.monthlyExpenses;
     double surplus = std::max(0.0, p.cashFlow());
-    expenses.debtPayments = PersonalFinanceSystem::repayDebt(p, surplus);
-    surplus -= expenses.debtPayments;
+    const double payment = PersonalFinanceSystem::repayDebt(p, surplus);
+    expenses.debtPayments += payment;
+    surplus -= payment;
     expenses.discretionary = surplus * std::clamp(
         p.behavioralCharacteristics.propensityToConsume, 0.0, 1.0);
 
@@ -64,7 +76,7 @@ void settleConsumption(Person& p, const LivingCosts& costs, MonthlyFlows& flows,
     // Taxes and transfers stay between people and the modeled government.
     flows.incomePaid += p.monthlyIncome.wages + p.monthlyIncome.investmentIncome
                       + p.monthlyIncome.other;
-    flows.purchasesReceived += expenses.housing + expenses.food + expenses.transportation
+    flows.purchasesReceived += expenses.housing + expenses.utilities + expenses.food + expenses.transportation
                             + expenses.healthcare + expenses.education + expenses.discretionary
                             + expenses.unexpected;
     flows.loansIssued += borrowed;

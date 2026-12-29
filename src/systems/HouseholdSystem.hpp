@@ -1,0 +1,15 @@
+#pragma once
+
+#include "config/HouseholdConfig.hpp"
+#include "config/EducationConfig.hpp"
+#include "systems/Consumption.hpp"
+#include <random>
+
+class HouseholdSystem {
+public:
+    // Called once after taxes, benefits and shocks for the entire population.
+    static void settleMonth(std::vector<Person>& people, std::vector<Household>& homes,
+                            const std::vector<Relationship>& relationships,
+                            const HouseholdConfig& config, const LivingCosts& costs,
+                            const EducationConfig& education, MonthlyFlows& flows, std::mt19937& rng);
+};

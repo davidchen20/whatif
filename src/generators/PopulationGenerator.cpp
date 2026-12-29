@@ -35,6 +35,12 @@ EducationLevel educationFor(int age, int category) {
 }
 
 std::vector<Person> PopulationGenerator::generate(int size, unsigned int seed, const PopulationConfig& populationConfig, const EmploymentConfig& employmentConfig) {
+    return generateProfiles(size, seed, populationConfig, employmentConfig, {});
+}
+
+std::vector<Person> PopulationGenerator::generateProfiles(int size, unsigned seed,
+        const PopulationConfig& populationConfig, const EmploymentConfig& employmentConfig,
+        const std::vector<Profile>& profiles) {
     for (const auto& [level, effects] : employmentConfig.educationEffects) {
         if (!std::isfinite(effects.startingWage) || effects.startingWage <= 0 ||
             !std::isfinite(effects.jobFinding) || effects.jobFinding < 0 ||
@@ -81,20 +87,38 @@ std::vector<Person> PopulationGenerator::generate(int size, unsigned int seed, c
         return amount;
     };
 
+    std::vector<double> shocks(profiles.size());
+    std::vector<int> qualifications(profiles.size());
+    std::seed_seq matchSeed{seed, 8u};
+    std::mt19937 matches(matchSeed);
     for (int i = 0; i < size; i++) {
         Person& p = population[i];
 
         p.id = i;
-        const int start = 10 * ageBand(demographics);
-        p.age = std::uniform_int_distribution<int>(start, start == 80 ? populationConfig.maxAge : start + 9)(demographics);
-        p.education = educationFor(p.age, schooling(demographics));
+        if (profiles.empty()) {
+            const int start = 10 * ageBand(demographics);
+            p.age = std::uniform_int_distribution<int>(start, start == 80 ? populationConfig.maxAge : start + 9)(demographics);
+            p.education = educationFor(p.age, schooling(demographics));
+        } else {
+            const auto& profile = profiles[i];
+            p.age = profile.age;
+            qualifications[i] = schooling(demographics);
+            if (real_dist(matches) < profile.educationMatch)
+                qualifications[i] = qualifications.at(profile.reference);
+            p.education = educationFor(p.age, qualifications[i]);
+        }
         EducationSystem::initializeStudent(p);
 
         // Draw for everyone so employment changes do not shift later agents' draws.
         const bool participates = real_dist(jobs) < populationConfig.initialLaborForceParticipation;
         const bool unemployed = real_dist(jobs) < populationConfig.initialUnemploymentRate;
         const bool partTime = real_dist(jobs) < employmentConfig.partTimeProbability;
-        const double shock = wageShock(jobs);
+        double shock = wageShock(jobs);
+        if (!profiles.empty()) {
+            const double r = profiles[i].wageCorrelation;
+            if (r > 0) shock = r * shocks.at(profiles[i].reference) + std::sqrt(1 - r*r) * shock;
+            shocks[i] = shock;
+        }
         if (p.age >= 16 && participates) {
             if (unemployed) {
                 p.employmentStatus = EmploymentStatus::Unemployed;
@@ -103,10 +127,12 @@ std::vector<Person> PopulationGenerator::generate(int size, unsigned int seed, c
             }
         }
 
-        p.savings = drawBalance(populationConfig.financialAccountOwnershipRate,
-                                populationConfig.medianFinancialBalance, populationConfig.savingsLogStdDev);
-        p.debt = drawBalance(populationConfig.unsecuredDebtRate,
-                             populationConfig.medianUnsecuredDebt, populationConfig.debtLogStdDev);
+        if (profiles.empty() || profiles[i].drawBalances) {
+            p.savings = drawBalance(populationConfig.financialAccountOwnershipRate,
+                                    populationConfig.medianFinancialBalance, populationConfig.savingsLogStdDev);
+            p.debt = drawBalance(populationConfig.unsecuredDebtRate,
+                                 populationConfig.medianUnsecuredDebt, populationConfig.debtLogStdDev);
+        }
         if (p.age < 18) p.savings = p.debt = 0;
         p.behavioralCharacteristics.propensityToConsume = real_dist(gen);
         p.behavioralCharacteristics.riskTolerance = real_dist(gen);

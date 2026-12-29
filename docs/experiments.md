@@ -50,3 +50,24 @@ Seed pairs start at the requested seed and increment by one. Each scenario line 
 Runs use temporary files. Download the monthly data before closing the session or launching a new comparison. Downloads include all seeds for aggregate views and the selected seed for person histories. Saved CSVs stay unchanged.
 
 Run dashboard checks with `.venv/bin/python -m unittest discover -s tests -p test_dashboard.py` after building the runner.
+
+### Household comparisons
+
+The dashboard opens the saved household baseline and UBI comparison when
+available. Both use 10,000 people, 120 months and seed 42. The alternative
+adds $1,000 per adult per month. Under **New experiment**, **Model households**
+applies to both scenarios. Turn it off to reproduce the individual model.
+
+**Households** appears when all selected exports include household data.
+The view compares pooled income against essentials for each home, plus
+adult coverage before and after person-to-person transfers. Pooled coverage
+assumes all members could share income, even roommates. Actual transfers
+follow the [household support rules](households.md). Support paid counts
+each payment once. Housing costs avoided compares monthly housing charges
+with charging every adult separately at their current standard. It excludes
+utilities and does not estimate a separate simulation's outcome.
+
+Joint savings and debt are population totals. Household net worth sums
+personal and joint balances once per home before taking the median.
+**Person** reports personal balances, housing contributions, net support and
+net joint transfers. Positive transfers mean cash received.

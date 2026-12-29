@@ -32,9 +32,22 @@ struct MonthlyStatistics {
     double meanDebt = 0;
     double medianDebt = 0;
     double medianNetWorth = 0;
+    double adultMedianNetWorth = 0;
+    double shareNegativeNetWorth = 0;
+    double adultEssentialsShortfallRate = 0;
     double shareInDebt = 0;
     double savingsRate = 0;
     double budgetBalance = 0;
     double unemploymentExpenditure = 0;
     double ubiExpenditure = 0;
+
+    int households = 0;
+    double meanHouseholdSize = 0;
+    double medianHouseholdNetWorth = 0;
+    double householdEssentialsShortfallRate = 0;
+    double adultShortfallAfterSupportRate = 0;
+    double housingCostsAvoided = 0;
+    double supportPaid = 0;
+    double jointSavings = 0;
+    double jointDebt = 0;
 };

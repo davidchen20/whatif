@@ -3,6 +3,11 @@
 #include <numeric>
 
 namespace {
+double essentials(const Person& person) {
+    const auto& e = person.monthlyExpenses;
+    return e.housing + e.utilities + e.food + e.transportation + e.healthcare;
+}
+
 double ratio(double numerator, double denominator) {
     return denominator == 0 ? 0 : numerator / denominator;
 }
@@ -31,13 +36,51 @@ double incomeGini(std::vector<double>& incomes) {
 
 MonthlyStatistics StatisticsSystem::collect(const std::vector<Person>& population,
                                             const Government& government,
-                                            const MonthlyFlows& flows, int month) {
+                                            const MonthlyFlows& flows, int month,
+                                            const std::vector<Household>& homes) {
     MonthlyStatistics s;
     s.month = month;
     s.population = static_cast<int>(population.size());
-    std::vector<double> incomes, savings, debts, wealth;
-    for (auto* values : {&incomes, &savings, &debts, &wealth}) values->reserve(population.size());
-    int borrowers = 0;
+    std::vector<double> incomes, savings, debts, wealth, adultWealth;
+    for (auto* values : {&incomes, &savings, &debts, &wealth, &adultWealth}) values->reserve(population.size());
+    // Attribute joint balances to adults for comparable person-level distributions.
+    std::vector<double> jointSavings, jointDebt;
+    if (!homes.empty()) {
+        s.households = static_cast<int>(homes.size());
+        s.meanHouseholdSize = ratio(s.population, s.households);
+        s.housingCostsAvoided = flows.housingCostsAvoided;
+        s.supportPaid = flows.supportPaid;
+        std::vector<double> homeWealth;
+        homeWealth.reserve(homes.size());
+        int belowEssentials = 0;
+        jointSavings.resize(population.size());
+        jointDebt.resize(population.size());
+        for (const auto& home : homes) {
+            s.jointSavings += home.sharedSavings;
+            s.jointDebt += home.sharedDebt;
+            double value = home.sharedSavings - home.sharedDebt;
+            double takeHome = 0, required = 0;
+            for (int id : home.memberIds) {
+                const auto& p = population.at(id);
+                value += p.netWorth();
+                takeHome += p.monthlyIncome.total() - p.monthlyExpenses.taxes;
+                required += essentials(p);
+            }
+            homeWealth.push_back(value);
+            if (takeHome < required) ++belowEssentials;
+            auto adult = [&](int id) { return population.at(id).age >= 18; };
+            int count = std::count_if(home.memberIds.begin(), home.memberIds.end(), adult);
+            for (int id : home.memberIds) {
+                if (!adult(id)) continue;
+                jointSavings[id] = home.sharedSavings / count;
+                jointDebt[id] = home.sharedDebt / count;
+            }
+        }
+        s.medianHouseholdNetWorth = median(homeWealth);
+        s.householdEssentialsShortfallRate = ratio(belowEssentials, s.households);
+    }
+    int afterSupport = 0;
+    int borrowers = 0, negativeNetWorth = 0, shortfalls = 0;
     for (const Person& p : population) {
         if (p.isEmployed()) ++s.employed;
         if (p.employmentStatus == EmploymentStatus::Unemployed) ++s.unemployed;
@@ -46,18 +89,30 @@ MonthlyStatistics StatisticsSystem::collect(const std::vector<Person>& populatio
                             p.employmentStatus == EmploymentStatus::Retired))
             ++s.outsideLaborForce;
         if (p.isStudent) ++s.students;
-        if (p.debt > 0) ++borrowers;
+        const double saved = p.savings + (homes.empty() ? 0 : jointSavings.at(p.id));
+        const double owed = p.debt + (homes.empty() ? 0 : jointDebt.at(p.id));
+        if (owed > 0) ++borrowers;
 
         const double income = p.monthlyIncome.total();
         incomes.push_back(income);
-        savings.push_back(p.savings);
-        debts.push_back(p.debt);
-        wealth.push_back(p.netWorth());
+        savings.push_back(saved);
+        debts.push_back(owed);
+        const double netWorth = p.assets + saved - owed;
+        wealth.push_back(netWorth);
+        if (netWorth < 0) ++negativeNetWorth;
+
+        const auto& expenses = p.monthlyExpenses;
+        const double disposable = income - expenses.taxes;
+        if (p.age >= 18) {
+            adultWealth.push_back(netWorth);
+            if (disposable < essentials(p)) ++shortfalls;
+            if (disposable + p.netSupport < essentials(p)) ++afterSupport;
+        }
         s.totalIncome += income;
-        s.disposableIncome += income - p.monthlyExpenses.taxes;
+        s.disposableIncome += disposable;
         s.unexpectedExpenses += p.monthlyExpenses.unexpected;
-        s.totalSavings += p.savings;
-        s.totalDebt += p.debt;
+        s.totalSavings += saved;
+        s.totalDebt += owed;
     }
 
     const int laborForce = s.employed + s.unemployed;
@@ -73,6 +128,10 @@ MonthlyStatistics StatisticsSystem::collect(const std::vector<Person>& populatio
     s.medianSavings = median(savings);
     s.medianDebt = median(debts);
     s.medianNetWorth = median(wealth);
+    s.adultMedianNetWorth = median(adultWealth);
+    s.shareNegativeNetWorth = ratio(negativeNetWorth, s.population);
+    s.adultEssentialsShortfallRate = ratio(shortfalls, adultWealth.size());
+    s.adultShortfallAfterSupportRate = ratio(afterSupport, adultWealth.size());
     s.totalConsumption = flows.purchasesReceived;
     s.savingsRate = ratio(s.disposableIncome - s.totalConsumption, s.disposableIncome);
 

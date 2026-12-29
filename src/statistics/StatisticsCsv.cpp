@@ -15,7 +15,14 @@ void writeStatisticsCsv(const std::filesystem::path& filename,
             "labor_force_participation_rate,disposable_income,mean_income,median_income,"
             "gini_coefficient,mean_savings,median_savings,mean_debt,"
             "median_debt,median_net_worth,share_in_debt,savings_rate,"
-            "budget_balance,unemployment_expenditure,ubi_expenditure\n";
+            "budget_balance,unemployment_expenditure,ubi_expenditure,"
+            "adult_median_net_worth,share_negative_net_worth,adult_essentials_shortfall_rate";
+    const bool households = !history.empty() && history.front().households > 0;
+    if (households)
+        file << ",households,mean_household_size,median_household_net_worth,"
+                "household_essentials_shortfall_rate,adult_shortfall_after_support_rate,"
+                "housing_costs_avoided,support_paid,joint_savings,joint_debt";
+    file << '\n';
 
     for (const auto& row : history) {
         file << row.month << ',' << row.employed << ',' << row.unemployed
@@ -28,8 +35,14 @@ void writeStatisticsCsv(const std::filesystem::path& filename,
              << ',' << row.meanSavings << ',' << row.medianSavings << ',' << row.meanDebt
              << ',' << row.medianDebt << ',' << row.medianNetWorth << ',' << row.shareInDebt
              << ',' << row.savingsRate << ',' << row.budgetBalance << ',' << row.unemploymentExpenditure
-             << ',' << row.ubiExpenditure
-             << '\n';
+             << ',' << row.ubiExpenditure << ',' << row.adultMedianNetWorth
+             << ',' << row.shareNegativeNetWorth << ',' << row.adultEssentialsShortfallRate;
+        if (households)
+            file << ',' << row.households << ',' << row.meanHouseholdSize
+                 << ',' << row.medianHouseholdNetWorth << ',' << row.householdEssentialsShortfallRate
+                 << ',' << row.adultShortfallAfterSupportRate << ',' << row.housingCostsAvoided
+                 << ',' << row.supportPaid << ',' << row.jointSavings << ',' << row.jointDebt;
+        file << '\n';
     }
     file.close();
 }

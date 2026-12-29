@@ -312,3 +312,13 @@ Each month's events add to `monthlyExpenses.unexpected` before debt repayment an
 - The income Gini uses the population formula for nonnegative gross incomes. Equal or all-zero incomes give zero. Larger values indicate more inequality.
 - The savings rate is disposable income less consumption, divided by disposable income. It can be negative. Repaying principal reduces liabilities and is excluded from consumption.
 - Budget balance is monthly government revenue less expenditure. Negative values indicate a deficit. Unemployment and UBI payments are components of government expenditure.
+
+### Wealth and affordability
+
+The dashboard’s Wealth view compares these monthly indicators alongside the all-ages median.
+
+- `adult_median_net_worth` is the median of assets plus savings minus debt among people aged 18 or older at month end.
+- `share_negative_net_worth` counts people of all ages whose net worth is strictly below zero, divided by the whole population. A person can have debt and still have positive net worth.
+- `adult_essentials_shortfall_rate` counts adults whose monthly income including transfers, less taxes, falls below their recorded housing, food, transportation and healthcare expenses. The denominator is adults aged 18 or older at month end. Someone who turns 18 at month end starts paying adult costs the following month. The comparison excludes tuition, shocks, discretionary purchases and debt payments. Savings or borrowing may still cover the gap.
+
+Both adult indicators report zero when there are no adults.

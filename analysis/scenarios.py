@@ -10,9 +10,9 @@ RUNNER = ROOT / "build" / "whatif_dashboard"
 DEFAULTS = (20, 0, 1000, 1, 25)
 
 
-def simulate(population, months, seed, person, settings):
+def simulate(population, months, seed, person, settings, households=False):
     tax, ubi, benefit, loss, retirement = settings
-    params = (population, months, seed, person, tax / 100, ubi, benefit, loss / 100, retirement)
+    params = (population, months, seed, person, tax / 100, ubi, benefit, loss / 100, retirement, int(households))
     with TemporaryDirectory() as folder:
         result = subprocess.run([RUNNER], input=" ".join(map(str, params)), text=True,
                                 cwd=folder, capture_output=True, timeout=180)

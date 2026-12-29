@@ -26,7 +26,8 @@ void Experiment::run() {
     for (const auto& [name, config] : scenarios) {
         Simulation sim(config.costs);
         sim.initializePopulation(populationSize, seed, config.population, config.employment,
-                                 config.education, config.shocks);
+                                 config.education, config.shocks,
+                                 config.useHouseholds ? std::optional{config.households} : std::nullopt);
         sim.updatePolicy(config.policy);
         sim.run(months);
         completed.emplace(name, sim.monthlyHistory());
