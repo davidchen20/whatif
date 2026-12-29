@@ -5,23 +5,49 @@
 #include <stdexcept>
 
 void LivingCosts::validate() const {
-    for (double amount : {housing, food, transportation, healthcare, studentEducation}) {
+    if (monthsPerLivingStandardChange < 1)
+        throw std::invalid_argument("Living standard adjustment interval must be positive");
+    auto validateAmount = [](double amount) {
         if (!std::isfinite(amount) || amount < 0)
             throw std::invalid_argument("Monthly living costs must be finite and nonnegative");
+    };
+    for (const auto* category : {&housing, &food, &transportation, &healthcare})
+        for (double amount : *category) validateAmount(amount);
+    validateAmount(studentEducation);
+}
+
+IndividualExpenses LivingCosts::essentials(IncomeBracket bracket) const {
+    const auto i = static_cast<std::size_t>(bracket);
+    if (i >= housing.size()) throw std::invalid_argument("Invalid income bracket");
+    return {.housing = housing.at(i), .food = food.at(i),
+            .transportation = transportation.at(i), .healthcare = healthcare.at(i)};
+}
+
+namespace {
+void adjustLivingStandard(Person& p, int monthsPerStep) {
+    if (p.incomeBracket == p.livingStandard) {
+        p.adjustmentMonths = 0;
+        return;
     }
+    const int direction = p.incomeBracket > p.livingStandard ? 1 : -1;
+    if (p.adjustmentMonths * direction < 0) p.adjustmentMonths = 0;
+    p.adjustmentMonths += direction;
+    if (std::abs(p.adjustmentMonths) >= monthsPerStep) {
+        p.livingStandard = static_cast<IncomeBracket>(static_cast<int>(p.livingStandard) + direction);
+        p.adjustmentMonths = 0;
+    }
+}
 }
 
 void settleConsumption(Person& p, const LivingCosts& costs, MonthlyFlows& flows, double tuition) {
     auto& expenses = p.monthlyExpenses;
-    // Taxes are already calculated.
+    // Preserve taxes from FiscalSystem and reset last month's spending.
+    const double taxes = expenses.taxes;
     const bool adult = p.age >= 18;
-    expenses.housing = adult ? costs.housing : 0;
-    expenses.food = adult ? costs.food : 0;
-    expenses.transportation = adult ? costs.transportation : 0;
-    expenses.healthcare = adult ? costs.healthcare : 0;
+    adjustLivingStandard(p, costs.monthsPerLivingStandardChange);
+    expenses = adult ? costs.essentials(p.livingStandard) : IndividualExpenses{};
+    expenses.taxes = taxes;
     expenses.education = tuition + (adult && p.isStudent ? costs.studentEducation : 0);
-    expenses.discretionary = 0;
-    expenses.debtPayments = 0;
     double surplus = std::max(0.0, p.cashFlow());
     expenses.debtPayments = PersonalFinanceSystem::repayDebt(p, surplus);
     surplus -= expenses.debtPayments;

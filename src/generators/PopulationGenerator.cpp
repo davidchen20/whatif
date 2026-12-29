@@ -113,5 +113,7 @@ std::vector<Person> PopulationGenerator::generate(int size, unsigned int seed, c
         p.behavioralCharacteristics.mobility = real_dist(gen);
     }
 
+    EmploymentSystem::assignIncomeBrackets(population);
+    for (auto& p : population) p.livingStandard = p.incomeBracket;
     return population;
 }

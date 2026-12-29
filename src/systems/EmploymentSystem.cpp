@@ -1,6 +1,13 @@
 #include "EmploymentSystem.hpp"
+#include <algorithm>
+#include <utility>
 
 namespace {
+double monthlyWages(const Person& p) {
+    return p.employmentStatus == EmploymentStatus::Employed
+        ? p.hourlyWage * p.weeklyWorkHours * (52.0 / 12.0) : 0.0;
+}
+
 void leaveJob(Person& person, EmploymentStatus nextStatus) {
     person.employmentStatus = nextStatus;
     person.hourlyWage = 0.0;
@@ -64,12 +71,30 @@ void EmploymentSystem::updateEmployment(Person& person, const EmploymentConfig& 
 }
 
 void EmploymentSystem::calculateWages(Person& person) {
-    // Calculate employment income
-    if (person.employmentStatus == EmploymentStatus::Employed) {
-        person.monthlyIncome.wages =
-            person.hourlyWage * person.weeklyWorkHours * (52.0 / 12.0);
-    } else {
-        person.monthlyIncome.wages = 0.0;
+    person.monthlyIncome.wages = monthlyWages(person);
+}
+
+void EmploymentSystem::assignIncomeBrackets(std::vector<Person>& population) {
+    // Rank a separate list so population order and the simulation's random draws stay stable.
+    std::vector<std::pair<double, std::size_t>> ranked;
+    ranked.reserve(population.size());
+    for (std::size_t i = 0; i < population.size(); ++i) {
+        const double earnings = monthlyWages(population[i]);
+        if (earnings > 0) ranked.emplace_back(earnings, i);
+        else population[i].incomeBracket = IncomeBracket::LowIncome;
+    }
+    std::sort(ranked.begin(), ranked.end());
+    for (std::size_t first = 0; first < ranked.size();) {
+        std::size_t end = first + 1;
+        while (end < ranked.size() && ranked[end].first == ranked[first].first) ++end;
+
+        // Use the midpoint of the tied group's percentile interval.
+        const double rank = (first + end) / (2.0 * ranked.size());
+        const auto bracket = rank < 1.0 / 3 ? IncomeBracket::LowIncome
+                           : rank > 2.0 / 3 ? IncomeBracket::HighIncome
+                                           : IncomeBracket::MiddleIncome;
+        for (auto i = first; i < end; ++i) population[ranked[i].second].incomeBracket = bracket;
+        first = end;
     }
 }
 

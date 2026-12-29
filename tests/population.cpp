@@ -7,7 +7,31 @@ void check(bool ok, const char* message) {
     if (!ok) throw std::runtime_error(message);
 }
 
+void testTertiles() {
+    using B = IncomeBracket;
+    std::vector<Person> people(12);
+    // Six earners in reverse order, plus six people without earnings.
+    for (int i = 0; i < 6; ++i) {
+        auto& p = people[i];
+        p.id = i;
+        p.employmentStatus = EmploymentStatus::Employed;
+        p.hourlyWage = 20;
+        p.weeklyWorkHours = 30 - 5 * i;
+    }
+    EmploymentSystem::assignIncomeBrackets(people);
+    for (int i = 0; i < 12; ++i) {
+        const auto expected = i < 2 ? B::HighIncome : i < 4 ? B::MiddleIncome : B::LowIncome;
+        check(people[i].incomeBracket == expected, "Incorrect income tertile");
+        if (i < 6) check(people[i].id == i, "Ranking reordered population");
+    }
+    for (auto& p : people) p.weeklyWorkHours = 20;
+    EmploymentSystem::assignIncomeBrackets(people);
+    for (int i = 0; i < 6; ++i)
+        check(people[i].incomeBracket == B::MiddleIncome, "Equal earners split across brackets");
+}
+
 int main() {
+    testTertiles();
     constexpr int n = 50000;
     auto people = PopulationGenerator::generate(n, 42);
     auto repeat = PopulationGenerator::generate(n, 42);

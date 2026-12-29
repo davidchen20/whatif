@@ -13,6 +13,12 @@ enum class EducationLevel {
     Professional
 };
 
+enum class IncomeBracket : int {
+    LowIncome = 0,
+    MiddleIncome = 1,
+    HighIncome = 2
+};
+
 enum class EmploymentStatus {
     Employed,
     Unemployed,
@@ -59,6 +65,9 @@ struct Person {
     int id = -1;
 
     // Finances
+    IncomeBracket incomeBracket = IncomeBracket::MiddleIncome;
+    IncomeBracket livingStandard = IncomeBracket::MiddleIncome;
+    int adjustmentMonths = 0; // Positive for upward pressure, negative for downward.
     double assets = 0.0;
     double savings = 0.0;
     double debt = 0.0;

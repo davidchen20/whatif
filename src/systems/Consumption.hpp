@@ -1,16 +1,39 @@
 #pragma once
 
 #include "agents/Person.hpp"
+#include <array>
 
 // Synthetic monthly costs per adult, in dollars.
 struct LivingCosts {
-    double housing = 900;
-    double food = 300;
-    double transportation = 150;
-    double healthcare = 100;
+    std::array<double, 3> housing = {
+        700, // low
+        1400, // mid
+        3000, // high
+    };
+
+    std::array<double, 3> food = {
+        250, // low
+        400, // mid
+        700, // high
+    };
+
+    std::array<double, 3> transportation = {
+        100, // low
+        350, // mid
+        800, // high
+    };
+
+    std::array<double, 3> healthcare = {
+        100, // low
+        150, // mid
+        300, // high
+    };
+
     double studentEducation = 0;
+    int monthsPerLivingStandardChange = 3;
 
     void validate() const;
+    IndividualExpenses essentials(IncomeBracket bracket) const;
 };
 
 // Flows between people or government and the external sector during one month.

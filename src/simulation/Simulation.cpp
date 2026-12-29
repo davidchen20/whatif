@@ -38,19 +38,21 @@ void Simulation::updatePolicy(const PolicyConfig& policy) {
 void Simulation::step() {
     FiscalSystem::beginMonth(government);
 
-    const double monthlyEssentials = costs.housing + costs.food + costs.transportation + costs.healthcare;
     flows = {};
     for (Person& p : population) {
         // Allow at most one employment transition per month.
         const auto previousStatus = p.employmentStatus;
+        const double monthlyEssentials = costs.essentials(p.livingStandard).total();
         EmploymentSystem::updateRetirement(p, employment, monthlyEssentials);
         if (p.employmentStatus == previousStatus)
             EmploymentSystem::updateLaborForceParticipation(p, employment, rng);
         if (p.employmentStatus == previousStatus)
             EmploymentSystem::updateEmployment(p, employment, rng);
         EmploymentSystem::calculateWages(p);
+    }
 
-        // taxes and benefits stuff
+    EmploymentSystem::assignIncomeBrackets(population);
+    for (Person& p : population) {
         FiscalSystem::applyPolicies(p, government, policy);
         settleConsumption(p, costs, flows, EducationSystem::tuition(p, education));
 

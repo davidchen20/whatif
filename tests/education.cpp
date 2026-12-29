@@ -64,7 +64,7 @@ void testDropoutAndTuition() {
         if (p.age != 18) continue;
         check(!p.isStudent && p.education == E::HighSchool && p.monthsInProgram == 0,
               "College dropout lost diploma");
-        check(p.monthlyExpenses.education == 600 && p.debt == 2050, "Tuition financing");
+        check(p.monthlyExpenses.education == 600 && p.debt == 1150 + 600, "Tuition financing");
     }
     sim.step();
     for (const auto& p : sim.people())

@@ -7,7 +7,31 @@ void check(double actual, double expected) {
         throw std::runtime_error("Unexpected monthly balance");
 }
 
-void testRepayment() {
+void testBrackets() {
+    LivingCosts costs;
+    auto verify = [&](IncomeBracket bracket, double total) {
+        Person adult;
+        adult.livingStandard = adult.incomeBracket = bracket;
+        MonthlyFlows flows;
+        settleConsumption(adult, costs, flows);
+        check(adult.monthlyExpenses.total(), total);
+        check(flows.purchasesReceived, total);
+        check(adult.debt, total);
+    };
+    verify(IncomeBracket::LowIncome, 1150);
+    verify(IncomeBracket::MiddleIncome, 2300);
+    verify(IncomeBracket::HighIncome, 4800);
+    costs.housing[2] = 3100;
+    verify(IncomeBracket::HighIncome, 4900);
+    try {
+        costs.essentials(static_cast<IncomeBracket>(3));
+    } catch (const std::invalid_argument&) {
+        return;
+    }
+    throw std::runtime_error("Invalid bracket accepted");
+}
+
+void testRepayment(const LivingCosts& costs) {
     Person borrower;
     borrower.debt = 1500;
     borrower.monthlyIncome.wages = 4000;
@@ -20,7 +44,7 @@ void testRepayment() {
         flows = {};
         const double openingDebt = borrower.debt;
         const double openingSavings = borrower.savings;
-        settleConsumption(borrower, {}, flows);
+        settleConsumption(borrower, costs, flows);
         if (borrower.monthlyExpenses.debtPayments != payment)
             throw std::runtime_error("Repayment should use only this month's surplus and remaining debt");
         check(borrower.debt, openingDebt - payment);
@@ -33,19 +57,69 @@ void testRepayment() {
     borrower.monthlyIncome.wages = 0;
     borrower.monthlyExpenses.taxes = 0;
     flows = {};
-    settleConsumption(borrower, {}, flows);
+    settleConsumption(borrower, costs, flows);
     check(flows.loanRepayments, 0);
     check(borrower.debt, 500);
 }
 
+void testLivingStandards() {
+    using B = IncomeBracket;
+    PopulationConfig adults;
+    adults.ageWeights = {0, 0, 0, 1};
+    adults.initialLaborForceParticipation = 1;
+    adults.initialUnemploymentRate = 0;
+    EmploymentConfig jobs;
+    jobs.retirementSavingsYears = 0;
+    jobs.monthlyJobLossProbability = 1;
+    jobs.monthlyJobFindingProbability = 0;
+    jobs.monthlyQuitAndLeaveProbability = 0;
+    Simulation sim;
+    sim.initializePopulation(30, 42, adults, jobs);
+    int high = 0;
+    for (const auto& p : sim.people()) {
+        if (p.livingStandard == B::HighIncome) ++high;
+        if (p.livingStandard != p.incomeBracket) throw std::runtime_error("Wrong initial lifestyle");
+    }
+    check(high, 10);
+    for (int month = 1; month <= 6; ++month) {
+        sim.step();
+        int highCosts = 0, middleCosts = 0;
+        for (const auto& p : sim.people()) {
+            if (p.incomeBracket != B::LowIncome) throw std::runtime_error("Stale bracket after layoff");
+            highCosts += p.monthlyExpenses.housing == 3000;
+            middleCosts += p.monthlyExpenses.housing == 1400;
+        }
+        check(highCosts, month < 3 ? 10 : 0);
+        check(middleCosts, month < 6 ? 10 : 0);
+    }
+
+    LivingCosts costs;
+    costs.monthsPerLivingStandardChange = 2;
+    MonthlyFlows flows;
+    Person p;
+    p.incomeBracket = B::HighIncome;
+    settleConsumption(p, costs, flows);
+    p.incomeBracket = B::LowIncome;
+    settleConsumption(p, costs, flows);
+    p.incomeBracket = B::HighIncome;
+    settleConsumption(p, costs, flows);
+    check(p.monthlyExpenses.housing, 1400);
+    settleConsumption(p, costs, flows);
+    check(p.monthlyExpenses.housing, 3000);
+}
+
 int main() {
-    testRepayment();
+    testLivingStandards();
+    testBrackets();
+    LivingCosts costs;
+    costs.housing[1] = 550; // $1450 essentials for the accounting examples.
+    testRepayment(costs);
     Person p;
     MonthlyFlows flows;
     p.monthlyIncome.wages = 2500;
     p.monthlyExpenses.taxes = 500;
     p.behavioralCharacteristics.propensityToConsume = 0.5;
-    settleConsumption(p, {}, flows);
+    settleConsumption(p, costs, flows);
     check(p.monthlyExpenses.discretionary, 275);
     check(p.savings, 275);
     check(flows.purchasesReceived, 1725);
@@ -54,7 +128,7 @@ int main() {
     p.monthlyIncome = {};
     p.monthlyExpenses.taxes = 0;
     flows = {};
-    settleConsumption(p, {}, flows);
+    settleConsumption(p, costs, flows);
     check(p.monthlyExpenses.discretionary, 0);
     check(p.savings, 0);
     check(p.debt, 1175);
@@ -63,12 +137,11 @@ int main() {
 
     p = {};
     p.age = 12;
-    settleConsumption(p, {}, flows);
+    settleConsumption(p, costs, flows);
     check(p.debt, 0);
     check(p.monthlyExpenses.total(), 0);
 
-    LivingCosts costs;
-    costs.housing = 400;
+    costs.housing[1] = 400;
     Simulation sim(costs);
     sim.initializePopulation(1000, 42);
     for (int month = 0; month < 13; ++month) {
@@ -117,7 +190,7 @@ int main() {
     check(sim.monthlyFlows().governmentLoansIssued, 2000);
     check(sim.getGovernment().debt, 2000);
     check(sim.people()[0].savings - opening + sim.monthlyFlows().externalCashChange(), 0);
-    costs.food = -1;
+    costs.food[0] = -1; // Validate inactive brackets too.
     try {
         Simulation invalid(costs);
     } catch (const std::invalid_argument&) {

@@ -279,11 +279,17 @@ To model degree effects, set multipliers such as `jobs.educationEffects[Educatio
 
 From age 16, people outside the labor force can start searching. Job seekers can stop searching and employees can leave work voluntarily. These participation changes precede hiring and layoffs. Each person can make one employment transition per month.
 
-At the start of each month, retirement takes priority for employed and self-employed people with zero debt and positive savings covering at least `EmploymentConfig::retirementSavingsYears` years of housing, food, transportation and healthcare. The synthetic default is 25 years ($435,000 at default costs). Set the years to zero to disable retirement. Age plays no role. Retirees are counted in both `retired` and the broader `outside_labor_force` CSV column for ages 16 and up. They remain retired even after exhausting savings. Ordinary consumption and borrowing rules apply. There is no pension or automatic return to work.
+At the start of each month, retirement takes priority for employed and self-employed people with zero debt and positive savings covering at least `EmploymentConfig::retirementSavingsYears` years of housing, food, transportation and healthcare. The synthetic default is 25 years ($690,000 at middle-income costs). Set the years to zero to disable retirement. Age plays no role. Retirees are counted in both `retired` and the broader `outside_labor_force` CSV column for ages 16 and up. They remain retired even after exhausting savings. Ordinary consumption and borrowing rules apply. There is no pension or automatic return to work.
+
+## Income brackets and living standards
+
+At initialization and after each monthly employment update, rank employees with positive gross monthly wages into thirds. Equal wages share the midpoint rank of their group, so groups can have different sizes. A lone earner ranks in the middle. People without wages use the low bracket and do not affect the cutoffs. Transfers and savings do not count as earnings.
+
+Each person starts with a `livingStandard` matching their `incomeBracket`. Retirement uses the opening living standard. Before spending, the standard moves one step after three consecutive months of pressure in the same direction. Matching income resets the counter and reversing direction starts a new count. Configure the interval with `LivingCosts::monthsPerLivingStandardChange`. A high earner who loses all wages pays high costs for two months, middle costs in months three through five and low costs from month six.
 
 ## Monthly consumption
 
-Pass a `LivingCosts` value to the Simulation constructor to change these synthetic monthly amounts per adult. The defaults are $900 housing, $300 food, $150 transportation, $100 healthcare and $0 additional education costs for adult students. The $1,450 total is a test scenario without empirical calibration. Minors have no modeled essential expenses until they turn 18. Household support and dependent costs are omitted.
+Pass a `LivingCosts` value to the Simulation constructor to change these synthetic monthly amounts per adult. Each person’s `livingStandard` selects spending and retirement costs. Low, middle and high brackets cost $1,150, $2,300 and $4,800 per month respectively. Adult student costs are separate and default to $0. Minors have no modeled essential expenses until they turn 18. Household support and dependent costs are omitted.
 
 After taxes and essential expenses, borrowers use a fraction of positive monthly surplus to repay principal (40% by default), capped at the outstanding balance. They apply their propensity to consume to the remaining surplus and save the rest. Shortfalls use savings first, then unlimited unsecured borrowing. No interest or credit limits apply. Monthly changes in personal debt equal new loans minus principal repayments.
 

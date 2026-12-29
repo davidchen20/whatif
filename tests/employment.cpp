@@ -69,7 +69,7 @@ void testRetirement() {
     adults.medianFinancialBalance = 24000;
     adults.unsecuredDebtRate = 0;
     LivingCosts costs;
-    costs.housing = 450; // Total monthly essentials = 1000
+    costs.housing[1] = 100; // Total monthly essentials = 1000
     Simulation sim(costs);
     sim.initializePopulation(1, 42, adults, jobs);
     sim.step();
