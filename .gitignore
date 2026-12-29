@@ -1,4 +1,37 @@
+# CMake builds
 /build/
-/.vscode/
-/.venv
+/build-*/
+/cmake-build-*/
+/CMakeUserPresets.json
+/compile_commands.json
+
+# Python environments and caches
+/.venv/
+/venv/
 __pycache__/
+*.py[cod]
+.pytest_cache/
+.coverage
+
+# Local settings, credentials, and planning notes
+/.vscode/
+/.idea/
+/.agents/
+/.codex/
+/.aws/
+/NEXT_STEPS.md
+.env
+.env.*
+!.env.example
+.streamlit/secrets.toml
+.DS_Store
+
+# Extra simulation exports (keep the dashboard examples)
+/person.csv
+/results/*.csv
+!/results/baseline.csv
+!/results/ubi.csv
+!/results/household_baseline.csv
+!/results/household_ubi.csv
+!/results/medicare.csv
+!/results/universal_healthcare.csv

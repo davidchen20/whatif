@@ -1,0 +1,74 @@
+# WhatIf
+
+WhatIf is an agent-based economic simulator for exploring how policy changes affect people, households, and government finances. A C++20 engine follows a synthetic population month by month. A Streamlit dashboard lets you compare scenarios and trace one person's income, spending, and debt across both runs.
+
+![WhatIf dashboard comparing median net worth, unemployment, income inequality, and government debt over 120 months](docs/images/baseline-vs-ubi.png)
+
+*The dashboard shows the individual model with and without UBI. The example below uses the household model.*
+
+## What happens if every adult receives $1,000 a month?
+
+The dashboard opens with two saved simulations of 10,000 people over ten years. Both start with seed 42. One adds a monthly universal basic income (UBI) of $1,000 per adult.
+
+| Month 120 | [Baseline](results/household_baseline.csv) | [With UBI](results/household_ubi.csv) |
+| --- | ---: | ---: |
+| Households whose pooled income falls short of essentials | 38.1% | 13.1% |
+| Adults still short of essentials after household support | 39.4% | 9.9% |
+| Median household net worth | $15,488 | $132,935 |
+| Government debt | $0 | $517.6 million |
+
+These figures describe one simulated population under the model's assumptions. They shouldn't be used as real-world forecasts. The first row assumes everyone in a home can pool income. The second counts transfers that actually occur under the [household support rules](docs/households.md).
+
+## Explore the saved results
+
+You can open the included comparisons with Python alone. Run these commands from the repository root in a POSIX shell. Python 3.12 was used for testing.
+
+```sh
+python3 -m venv .venv
+.venv/bin/python -m pip install -r analysis/requirements.txt
+.venv/bin/python -m streamlit run analysis/dashboard.py --server.address 127.0.0.1
+```
+
+Open [localhost:8501](http://127.0.0.1:8501) and select **Households** to explore the example above. Under **Saved results**, choose `medicare.csv` and `universal_healthcare.csv` to compare public spending and out-of-pocket costs.
+
+## Run your own experiment
+
+Install CMake 3.16 or newer and a C++20 compiler. In a second terminal, build from the repository root. The dashboard looks for its runner in `build/`.
+
+```sh
+cmake -S . -B build
+cmake --build build --parallel
+```
+
+1. Select **New experiment** in the dashboard. Choose a population, time horizon, and starting seed.
+2. Change one policy at a time. For example, set monthly UBI to zero and choose **US federal 2026 in alternative** to compare progressive income tax with the default flat tax.
+3. Choose a person ID before running to follow that person in both scenarios. Compare IDs within the same seed because each seed generates a different population.
+4. Download the CSVs before starting another comparison or closing the session. Live experiments use temporary files.
+
+With multiple seeds, the charts show monthly averages. Shaded bands show 95% confidence intervals for each scenario's mean. They don't measure uncertainty in the difference between policies.
+
+### Command line
+
+Both commands use seed 42 and 10,000 people. Run them from the repository root. **Each command overwrites its corresponding CSVs in `results/`.**
+
+| Command | Comparison | Output files |
+| --- | --- | --- |
+| `./build/whatif` | Individual model, baseline vs. $1,000 monthly UBI over 120 months | `baseline.csv`, `ubi.csv` |
+| `./build/whatif --healthcare` | Household model, Medicare vs. universal coverage over 12 months | `medicare.csv`, `universal_healthcare.csv` |
+
+The opening household example uses separate saved files. See [Comparing scenarios](docs/experiments.md) for custom C++ experiments, tax schedules, payroll, and healthcare settings.
+
+## How the model works
+
+- [People](docs/person-model.md) move through education, employment, and retirement. Earnings, taxes, benefits, healthcare costs, and unexpected expenses affect their monthly balances.
+- [Households](docs/households.md) share housing costs and can transfer money between members or use joint accounts.
+- [Configuration](src/config/) defines the assumptions. [Simulation systems](src/systems/) apply the monthly rules, and [statistics](src/statistics/) summarize the results for export.
+
+## Tests
+
+After building the project and installing the dashboard dependencies, run both suites from the repository root.
+
+```sh
+(cd build && ctest --output-on-failure)
+.venv/bin/python -m unittest discover -s tests -p test_dashboard.py
+```
