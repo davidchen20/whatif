@@ -2,7 +2,7 @@
 
 struct MonthlyStatistics {
     int month = 0;
-    
+
     int employed = 0;
     int unemployed = 0;
     int outsideLaborForce = 0; // Ages 16+, including retirees
@@ -18,4 +18,23 @@ struct MonthlyStatistics {
     double governmentExpenditure = 0.0;
     double governmentDebt = 0.0;
     double taxRevenue = 0.0;
+
+    int population = 0;
+    int students = 0;
+    double unemploymentRate = 0;
+    double laborForceParticipationRate = 0;
+    double disposableIncome = 0;
+    double meanIncome = 0;
+    double medianIncome = 0;
+    double giniCoefficient = 0;
+    double meanSavings = 0;
+    double medianSavings = 0;
+    double meanDebt = 0;
+    double medianDebt = 0;
+    double medianNetWorth = 0;
+    double shareInDebt = 0;
+    double savingsRate = 0;
+    double budgetBalance = 0;
+    double unemploymentExpenditure = 0;
+    double ubiExpenditure = 0;
 };

@@ -9,6 +9,7 @@
 #include "config/EmploymentConfig.hpp"
 #include "systems/Consumption.hpp"
 #include "statistics/Statistics.hpp"
+#include <filesystem>
 #include <vector>
 #include <random>
 
@@ -44,5 +45,6 @@ class Simulation {
         void run(int months);
         MonthlyStatistics collectStatistics() const;
 
-        void exportCsv() const;
+        const std::vector<MonthlyStatistics>& monthlyHistory() const { return history; }
+        void exportCsv(const std::filesystem::path& filename = "statistics.csv") const;
 };

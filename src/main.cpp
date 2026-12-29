@@ -1,12 +1,19 @@
-#include "simulation/Simulation.hpp"
+#include "simulation/Experiment.hpp"
 
 int main() {
-    Simulation sim;
+    Experiment experiment(10000, 42, 120);
 
-    sim.initializePopulation(10000, 42);
-    sim.run(120);
+    ScenarioConfig baseline;
 
-    sim.exportCsv();
+    ScenarioConfig ubi = baseline;
+    ubi.policy.ubiEnabled = true;
+    ubi.policy.monthlyUBI = 1000;
+
+    experiment.addScenario("baseline", baseline);
+    experiment.addScenario("ubi", ubi);
+
+    experiment.run();
+    experiment.exportResults("results"); 
     
     return 0;
 }

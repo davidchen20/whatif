@@ -302,3 +302,13 @@ Each month, the change in personal savings plus the change in treasury cash plus
 Pass a `FinancialShockConfig` as the sixth argument to `Simulation::initializePopulation`. Each adult faces independent monthly chances of medical expenses (1%, $2,000 median), repairs (2%, $1,000 median) and other expenses (1%, $500 median). These synthetic defaults use log-normal costs with a log standard deviation of 0.5. Set `costLogStdDev` to zero for fixed costs or use `FinancialShockConfig{0, 0, 0}` to disable all shocks. A separate random stream resets with the simulation seed.
 
 Each month's events add to `monthlyExpenses.unexpected` before debt repayment and discretionary spending. Savings and then new borrowing cover shortfalls. The CSV column `unexpected_expenses` is already included in `total_consumption`.
+
+## Monthly statistics
+
+`StatisticsSystem::collect` reads the population after monthly settlement. Each CSV row represents one completed simulation month. Counts refer to people. Monetary flows are dollars per month and balances are dollars at month end. Rates are fractions (0.05 means 5%). A zero denominator yields zero.
+
+- Employment includes self-employment. Unemployment divides job seekers by employed people plus job seekers. Participation divides that labor force by everyone aged 16 or older, including retirees. Students can also work.
+- Income includes transfers before taxes. Disposable income is total income less personal taxes. Income, savings, debt and net worth distributions cover all people, including children and zero balances. Net worth includes assets and savings less debt. The share in debt counts people with positive outstanding balances divided by population.
+- The income Gini uses the population formula for nonnegative gross incomes. Equal or all-zero incomes give zero. Larger values indicate more inequality.
+- The savings rate is disposable income less consumption, divided by disposable income. It can be negative. Repaying principal reduces liabilities and is excluded from consumption.
+- Budget balance is monthly government revenue less expenditure. Negative values indicate a deficit. Unemployment and UBI payments are components of government expenditure.

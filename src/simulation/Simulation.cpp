@@ -4,7 +4,8 @@
 #include "systems/FiscalSystem.hpp"
 #include "systems/EmploymentSystem.hpp"
 #include "../generators/PopulationGenerator.hpp"
-#include <fstream>
+#include "statistics/StatisticsSystem.hpp"
+#include "statistics/StatisticsCsv.hpp"
 
 void Simulation::initializePopulation(int populationSize, unsigned int seed,
             const PopulationConfig& populationConfig, const EmploymentConfig& employmentConfig,
@@ -90,39 +91,9 @@ void Simulation::run(int months) {
 }
 
 MonthlyStatistics Simulation::collectStatistics() const {
-    MonthlyStatistics s;
-
-    s.month = currentMonth;
-    for (const Person& p : population) {
-        if (p.age >= 16 && (p.employmentStatus == EmploymentStatus::OutsideLaborForce ||
-                            p.employmentStatus == EmploymentStatus::Retired))
-            ++s.outsideLaborForce;
-        if (p.employmentStatus == EmploymentStatus::Retired) ++s.retired;
-        s.employed += p.isEmployed() ? 1 : 0;
-        s.unemployed += p.employmentStatus == EmploymentStatus::Unemployed ? 1 : 0;
-        
-        s.unexpectedExpenses += p.monthlyExpenses.unexpected;
-        s.totalIncome += p.monthlyIncome.total();
-        s.totalSavings += p.savings;
-        s.totalDebt += p.debt;
-    }
-
-    s.totalConsumption = flows.purchasesReceived;
-
-    s.governmentExpenditure = government.totalExpenditure();
-    s.governmentDebt = government.debt;
-    s.taxRevenue = government.incomeTaxRevenue;
-
-    return s;
+    return StatisticsSystem::collect(population, government, flows, currentMonth);
 }
 
-void Simulation::exportCsv() const {
-    std::ofstream file("statistics.csv");
-
-    file << "month,employed,unemployed,total_income,total_consumption,total_savings,total_debt,government_expenditure,government_debt,tax_revenue,outside_labor_force,retired,unexpected_expenses\n";
-
-    for (const MonthlyStatistics& stats : history) {
-        file << stats.month << "," << stats.employed << "," << stats.unemployed << "," << stats.totalIncome << "," << stats.totalConsumption << "," 
-                << stats.totalSavings << "," << stats.totalDebt << "," << stats.governmentExpenditure << "," << stats.governmentDebt << "," << stats.taxRevenue << "," << stats.outsideLaborForce << "," << stats.retired << "," << stats.unexpectedExpenses << '\n';
-    }
+void Simulation::exportCsv(const std::filesystem::path& filename) const {
+    writeStatisticsCsv(filename, history);
 }

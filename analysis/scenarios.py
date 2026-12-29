@@ -1,0 +1,43 @@
+from pathlib import Path
+import subprocess
+from tempfile import TemporaryDirectory
+
+import pandas as pd
+from scipy.stats import t
+
+ROOT = Path(__file__).resolve().parents[1]
+RUNNER = ROOT / "build" / "whatif_dashboard"
+DEFAULTS = (20, 0, 1000, 1, 25)
+
+
+def simulate(population, months, seed, person, settings):
+    tax, ubi, benefit, loss, retirement = settings
+    params = (population, months, seed, person, tax / 100, ubi, benefit, loss / 100, retirement)
+    with TemporaryDirectory() as folder:
+        result = subprocess.run([RUNNER], input=" ".join(map(str, params)), text=True,
+                                cwd=folder, capture_output=True, timeout=180)
+        if result.returncode:
+            raise RuntimeError(result.stderr or "Simulation failed")
+        frames = []
+        for name in ("statistics", "person"):
+            frame = pd.read_csv(Path(folder) / f"{name}.csv")
+            frame["seed"] = seed
+            frames.append(frame)
+        return frames
+
+
+def interval(frame, metric):
+    """Pointwise 95% Student t interval for the mean across independent seeds."""
+    group = frame.groupby("month")[metric]
+    mean = group.mean()
+    n = group.count()
+    margin = group.sem() * t.ppf(0.975, n - 1)
+    return mean, margin
+
+
+def saved():
+    files = sorted((ROOT / "results").glob("*.csv"))
+    legacy = ROOT / "statistics.csv"
+    if legacy.exists():
+        files.append(legacy)
+    return files
