@@ -52,6 +52,7 @@ struct BehavioralCharacteristics {
     double propensityToConsume = 0.5; // Fraction of disposable income typically spent.
     double riskTolerance = 0.5;       // Willingness to take financial or career risks.
     double mobility = 0.5;            // Willingness to relocate for opportunities.
+    double propensityToRepayDebt = 0.4; // Fraction of surplus income typically spent to repay debt
 };
 
 struct Person {

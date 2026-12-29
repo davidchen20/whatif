@@ -6,6 +6,7 @@ add_library(whatif_core
     src/simulation/Simulation.cpp
     src/generators/PopulationGenerator.cpp
     src/systems/Consumption.cpp
+    src/systems/PersonalFinanceSystem.cpp
     src/systems/FiscalSystem.cpp
     src/systems/EmploymentSystem.cpp
     src/systems/EducationSystem.cpp

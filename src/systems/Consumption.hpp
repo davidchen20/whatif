@@ -19,9 +19,10 @@ struct MonthlyFlows {
     double governmentLoansIssued = 0;
     double purchasesReceived = 0;
     double loansIssued = 0;
+    double loanRepayments = 0;
 
     double externalCashChange() const {
-        return purchasesReceived - incomePaid - loansIssued - governmentLoansIssued;
+        return purchasesReceived + loanRepayments - incomePaid - loansIssued - governmentLoansIssued;
     }
 };
 

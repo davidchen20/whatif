@@ -4,6 +4,7 @@
 #include "agents/Government.hpp"
 #include "config/PolicyConfig.hpp"
 
+// Government Finances
 class FiscalSystem {
     public:
         // does a bunch of initialization

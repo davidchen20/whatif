@@ -285,7 +285,7 @@ At the start of each month, retirement takes priority for employed and self-empl
 
 Pass a `LivingCosts` value to the Simulation constructor to change these synthetic monthly amounts per adult. The defaults are $900 housing, $300 food, $150 transportation, $100 healthcare and $0 additional education costs for adult students. The $1,450 total is a test scenario without empirical calibration. Minors have no modeled essential expenses until they turn 18. Household support and dependent costs are omitted.
 
-After the current flat tax and essential expenses, each person spends their propensity to consume times any positive income remaining. This includes working minors. Surpluses enter savings. Shortfalls use savings first, then unlimited unsecured borrowing. No interest, repayments or credit limits apply. Adults without income can therefore accumulate substantial debt, especially during long spells without work.
+After taxes and essential expenses, borrowers use a fraction of positive monthly surplus to repay principal (40% by default), capped at the outstanding balance. They apply their propensity to consume to the remaining surplus and save the rest. Shortfalls use savings first, then unlimited unsecured borrowing. No interest or credit limits apply. Monthly changes in personal debt equal new loans minus principal repayments.
 
 The latest month's `Simulation::monthlyFlows()` groups employers, sellers and lenders into one external sector. Taxes and transfers move cash between people and government. Only wages, investment income and other private income count as external income. External lenders fund personal borrowing and any government deficit remaining after drawing down the treasury. Flows reset each month and on population initialization.
 

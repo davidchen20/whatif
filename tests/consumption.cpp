@@ -7,7 +7,39 @@ void check(double actual, double expected) {
         throw std::runtime_error("Unexpected monthly balance");
 }
 
+void testRepayment() {
+    Person borrower;
+    borrower.debt = 1500;
+    borrower.monthlyIncome.wages = 4000;
+    borrower.monthlyExpenses.taxes = 800;
+    borrower.behavioralCharacteristics.propensityToRepayDebt = 0.4;
+    borrower.behavioralCharacteristics.propensityToConsume = 0.5;
+    MonthlyFlows flows;
+    // Same $1750 surplus each month until the last $100 of principal is paid.
+    for (double payment : {700., 700., 100., 0.}) {
+        flows = {};
+        const double openingDebt = borrower.debt;
+        const double openingSavings = borrower.savings;
+        settleConsumption(borrower, {}, flows);
+        if (borrower.monthlyExpenses.debtPayments != payment)
+            throw std::runtime_error("Repayment should use only this month's surplus and remaining debt");
+        check(borrower.debt, openingDebt - payment);
+        check(flows.loanRepayments, payment);
+        check(flows.loansIssued, 0);
+        check(borrower.monthlyExpenses.discretionary, (1750 - payment) / 2);
+        check(borrower.savings - openingSavings, (1750 - payment) / 2);
+    }
+    borrower.debt = 500;
+    borrower.monthlyIncome.wages = 0;
+    borrower.monthlyExpenses.taxes = 0;
+    flows = {};
+    settleConsumption(borrower, {}, flows);
+    check(flows.loanRepayments, 0);
+    check(borrower.debt, 500);
+}
+
 int main() {
+    testRepayment();
     Person p;
     MonthlyFlows flows;
     p.monthlyIncome.wages = 2500;
@@ -66,7 +98,7 @@ int main() {
         check(after.totalExpenditure(), transfers);
         check(sim.monthlyFlows().governmentLoansIssued, after.debt - before.debt);
         check(sim.monthlyFlows().externalCashChange() + after.treasury - before.treasury, savings);
-        check(sim.monthlyFlows().loansIssued, -debt);
+        check(sim.monthlyFlows().loansIssued - sim.monthlyFlows().loanRepayments, -debt);
     }
     sim.initializePopulation(1000, 42);
     check(sim.monthlyFlows().purchasesReceived, 0);

@@ -1,4 +1,5 @@
 #include "Consumption.hpp"
+#include "PersonalFinanceSystem.hpp"
 #include <algorithm>
 #include <cmath>
 #include <stdexcept>
@@ -12,7 +13,7 @@ void LivingCosts::validate() const {
 
 void settleConsumption(Person& p, const LivingCosts& costs, MonthlyFlows& flows, double tuition) {
     auto& expenses = p.monthlyExpenses;
-    // Taxes are already calculated. No debt service is scheduled yet.
+    // Taxes are already calculated.
     const bool adult = p.age >= 18;
     expenses.housing = adult ? costs.housing : 0;
     expenses.food = adult ? costs.food : 0;
@@ -20,7 +21,10 @@ void settleConsumption(Person& p, const LivingCosts& costs, MonthlyFlows& flows,
     expenses.healthcare = adult ? costs.healthcare : 0;
     expenses.education = tuition + (adult && p.isStudent ? costs.studentEducation : 0);
     expenses.discretionary = 0;
-    const double surplus = std::max(0.0, p.cashFlow());
+    expenses.debtPayments = 0;
+    double surplus = std::max(0.0, p.cashFlow());
+    expenses.debtPayments = PersonalFinanceSystem::repayDebt(p, surplus);
+    surplus -= expenses.debtPayments;
     expenses.discretionary = surplus * std::clamp(
         p.behavioralCharacteristics.propensityToConsume, 0.0, 1.0);
 
@@ -35,4 +39,5 @@ void settleConsumption(Person& p, const LivingCosts& costs, MonthlyFlows& flows,
     flows.purchasesReceived += expenses.housing + expenses.food + expenses.transportation
                             + expenses.healthcare + expenses.education + expenses.discretionary;
     flows.loansIssued += borrowed;
+    flows.loanRepayments += expenses.debtPayments;
 }
