@@ -8,6 +8,7 @@ add_library(whatif_core
     src/systems/Consumption.cpp
     src/systems/FiscalSystem.cpp
     src/systems/EmploymentSystem.cpp
+    src/systems/EducationSystem.cpp
 )
 target_compile_features(whatif_core PUBLIC cxx_std_20)
 target_include_directories(whatif_core PUBLIC src)
@@ -17,7 +18,7 @@ target_link_libraries(whatif PRIVATE whatif_core)
 
 include(CTest)
 if(BUILD_TESTING)
-    foreach(test_name population consumption employment)
+    foreach(test_name population consumption employment education)
         add_executable(${test_name}_tests tests/${test_name}.cpp)
         target_link_libraries(${test_name}_tests PRIVATE whatif_core)
         add_test(NAME ${test_name} COMMAND ${test_name}_tests)

@@ -27,6 +27,7 @@ Represents the highest completed educational qualification. Education is distinc
 | `Bachelor` | Completed a bachelor's degree or equivalent. |
 | `Master` | Completed a master's degree or equivalent. |
 | `Doctorate` | Completed a doctoral degree or equivalent. |
+| `Professional` | Completed a professional degree after a bachelor’s degree. |
 
 Education can affect access to jobs, skill development, earnings opportunities, education expenses, and eligibility for public programs. The categories are not necessarily a strictly ordered skill hierarchy; vocational training and academic degrees, for example, are different pathways.
 
@@ -126,8 +127,10 @@ Balances start at zero and are populated at initialization. In a simple model, s
 
 | Member | Type / range | Description |
 |---|---|---|
-| `age` | `int`, ≥ 0 | Age in completed years. Defaults to 18. Influences education, labor-force participation, health, and retirement. Retain age in months or a birth month elsewhere if individual birthdays are needed. |
+| `age` | `int`, ≥ 0 | Age in completed years. Defaults to 18. Influences education, labor-force participation, and health. Retain age in months or a birth month elsewhere if individual birthdays are needed. |
 | `education` | `EducationLevel` | Highest completed educational qualification. Defaults to None. |
+| `pursuingEducation` | `EducationLevel` | Current program or None. |
+| `monthsInProgram` | `int` | Completed months in the current program. |
 | `isStudent` | `bool` | Indicates whether the individual is currently enrolled in an educational or training program. Defaults to false. |
 | `yearsOfExperience` | `double`, ≥ 0 | Accumulated work experience in years. Can increase by 1/12 for each full-time month worked, or proportionately for part-time work if desired. |
 | `behavioralCharacteristics` | `BehavioralCharacteristics` | Individual preferences that influence consumption, risk-taking, and relocation decisions. |
@@ -250,16 +253,39 @@ Pass a `PopulationConfig` as the third argument to `Simulation::initializePopula
 These defaults preserve the existing population configuration. Treat the demographic and labor inputs as provisional US benchmarks pending verification of their source years and populations. The sampling rules below are synthetic.
 
 - Age is uniform within a sampled decade. The final band spans 80 through `maxAge` (100 by default). This cap applies only at initialization.
-- Education uses the configured eight weights for ages 25+. The lowest group maps to Primary, some college maps to Vocational as a proxy, and professional degrees are grouped with doctorates. For younger agents the draw is capped at the highest allowed category. Minimum ages in configuration order are 11, 15, 18, 19, 20, 22, 24 and 25. Below 11 the category is None. Ages 5–17 start as students.
+- Education uses the configured eight weights for ages 25+. The lowest group maps to Primary, some college maps to Vocational as a proxy, and professional degrees are grouped with doctorates. For younger adults the draw is capped at the highest allowed category. Minimum ages in configuration order are 11, 15, 18, 19, 20, 22, 24 and 25. Below 11 the category is None. Ages 5–17 start as students with progress assigned by age. Adults begin out of school.
 - Everyone under 16 starts outside the labor force. From age 16 onward, 61.8% participate in expectation and 4% of participants are unemployed. Older adults use the same rates. Retirement and self-employment are not separately sampled.
-- Employees draw 20 hours per week with probability 16.9%, otherwise 40. Hourly wages are independently log-normal with median $24.51 and log standard deviation 0.56. Education does not yet affect pay. Other agents have zero wages and hours. The first monthly step records earnings.
-- These are initial conditions. Aging alone does not update student status, education or jobs. A long run therefore does not model school completion or labor market transitions.
+- Employees draw 20 hours per week with probability 16.9%, otherwise 40. Hourly wages are independently log-normal with median $24.51 and log standard deviation 0.56. Education effects are neutral by default. Other agents have zero wages and hours. The first monthly step records earnings.
+
+## School and labor force transitions
+
+Children enroll at 5, finish primary school at 11 and start high school at 14. High school students retain SomeHighSchool if they leave without a diploma. Schooling and employment are independent. A student can earn wages throughout a program.
+
+Pass an `EducationConfig` as the fifth argument to `Simulation::initializePopulation`. The synthetic defaults are:
+
+| Program | Months | Monthly dropout probability | Monthly tuition | Next program after completion |
+|---|---:|---:|---:|---|
+| High school | 48 | 0.2% | $0 | 10% vocational, 20% associate, 35% bachelor |
+| Vocational | 18 | 1% | $300 | None |
+| Associate | 24 | 1% | $350 | None |
+| Bachelor | 48 | 0.7% | $800 | 20% master, 5% professional |
+| Master | 24 | 0.5% | $1,000 | 10% doctorate |
+| Doctorate | 60 | 0.5% | $500 | None |
+| Professional | 36 | 0.5% | $1,800 | None |
+
+Students pay tuition through ordinary consumption, plus any adult student costs. Unfunded expenses increase general debt. At month end, dropout is checked before graduation. Dropping out preserves the previous qualification. After graduation the remaining probability means leaving education. The next program starts billing the following month. There is no later re-enrollment or financial aid decision.
+
+To model degree effects, set multipliers such as `jobs.educationEffects[EducationLevel::Bachelor] = {1.2, 1.1, 0.9};` for starting wages, job finding and job loss respectively. Only completed qualifications count. A degree does not change pay at an existing job.
+
+From age 16, people outside the labor force can start searching. Job seekers can stop searching and employees can leave work voluntarily. These participation changes precede hiring and layoffs. Each person can make one employment transition per month.
+
+At the start of each month, retirement takes priority for employed and self-employed people with zero debt and positive savings covering at least `EmploymentConfig::retirementSavingsYears` years of housing, food, transportation and healthcare. The synthetic default is 25 years ($435,000 at default costs). Set the years to zero to disable retirement. Age plays no role. Retirees are counted in both `retired` and the broader `outside_labor_force` CSV column for ages 16 and up. They remain retired even after exhausting savings. Ordinary consumption and borrowing rules apply. There is no pension or automatic return to work.
 
 ## Monthly consumption
 
 Pass a `LivingCosts` value to the Simulation constructor to change these synthetic monthly amounts per adult. The defaults are $900 housing, $300 food, $150 transportation, $100 healthcare and $0 additional education costs for adult students. The $1,450 total is a test scenario without empirical calibration. Minors have no modeled essential expenses until they turn 18. Household support and dependent costs are omitted.
 
-After the current flat tax and essential expenses, each person spends their propensity to consume times any positive income remaining. This includes working minors. Surpluses enter savings. Shortfalls use savings first, then unlimited unsecured borrowing. No interest, repayments or credit limits apply. Adults without income can therefore accumulate substantial debt, particularly because jobs do not yet change.
+After the current flat tax and essential expenses, each person spends their propensity to consume times any positive income remaining. This includes working minors. Surpluses enter savings. Shortfalls use savings first, then unlimited unsecured borrowing. No interest, repayments or credit limits apply. Adults without income can therefore accumulate substantial debt, especially during long spells without work.
 
 The latest month's `Simulation::monthlyFlows()` groups employers, sellers and lenders into one external sector. Taxes and transfers move cash between people and government. Only wages, investment income and other private income count as external income. External lenders fund personal borrowing and any government deficit remaining after drawing down the treasury. Flows reset each month and on population initialization.
 

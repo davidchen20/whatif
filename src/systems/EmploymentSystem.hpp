@@ -10,6 +10,10 @@ class EmploymentSystem {
     public:
         static void updateEmployment(Person& person, const EmploymentConfig& config, std::mt19937& rng);
 
+        static void updateLaborForceParticipation(Person& person, const EmploymentConfig& config, std::mt19937& rng);
+
+        static void updateRetirement(Person& person, const EmploymentConfig& config, double monthlyEssentials);
+
         static void calculateWages(Person& person);
 
         static void hire(Person& person, const EmploymentConfig& config, bool partTime, double shock);

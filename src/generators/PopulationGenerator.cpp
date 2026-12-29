@@ -1,4 +1,5 @@
 #include "PopulationGenerator.hpp"
+#include "systems/EducationSystem.hpp"
 
 #include <cmath>
 #include <random>
@@ -34,6 +35,12 @@ EducationLevel educationFor(int age, int category) {
 }
 
 std::vector<Person> PopulationGenerator::generate(int size, unsigned int seed, const PopulationConfig& populationConfig, const EmploymentConfig& employmentConfig) {
+    for (const auto& [level, effects] : employmentConfig.educationEffects) {
+        if (!std::isfinite(effects.startingWage) || effects.startingWage <= 0 ||
+            !std::isfinite(effects.jobFinding) || effects.jobFinding < 0 ||
+            !std::isfinite(effects.jobLoss) || effects.jobLoss < 0)
+            throw std::invalid_argument("Invalid education employment multiplier");
+    }
     if (size < 0) throw std::invalid_argument("Negative population size");
     validateDistribution(populationConfig.financialAccountOwnershipRate, populationConfig.medianFinancialBalance,
                     populationConfig.savingsLogStdDev);
@@ -81,7 +88,7 @@ std::vector<Person> PopulationGenerator::generate(int size, unsigned int seed, c
         const int start = 10 * ageBand(demographics);
         p.age = std::uniform_int_distribution<int>(start, start == 80 ? populationConfig.maxAge : start + 9)(demographics);
         p.education = educationFor(p.age, schooling(demographics));
-        p.isStudent = p.age >= 5 && p.age < 18;
+        EducationSystem::initializeStudent(p);
 
         // Draw for everyone so employment changes do not shift later agents' draws.
         const bool participates = real_dist(jobs) < populationConfig.initialLaborForceParticipation;

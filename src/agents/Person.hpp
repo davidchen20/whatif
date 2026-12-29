@@ -9,7 +9,8 @@ enum class EducationLevel {
     Associate,
     Bachelor,
     Master,
-    Doctorate
+    Doctorate,
+    Professional
 };
 
 enum class EmploymentStatus {
@@ -68,6 +69,8 @@ struct Person {
     int age = 18;
     EducationLevel education = EducationLevel::None;
     bool isStudent = false;
+    EducationLevel pursuingEducation = EducationLevel::None;
+    int monthsInProgram = 0;
     double yearsOfExperience = 0.0;
 
     BehavioralCharacteristics behavioralCharacteristics;

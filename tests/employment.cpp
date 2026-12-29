@@ -19,8 +19,134 @@ PopulationConfig workingAdults() {
     return config;
 }
 
-void testTransitions() {
+EmploymentConfig fixedLaborForce() {
     EmploymentConfig jobs;
+    jobs.retirementSavingsYears = 0;
+    jobs.monthlyStartSearchingProbability = 0;
+    jobs.monthlyStopSearchingProbability = 0;
+    jobs.monthlyQuitAndLeaveProbability = 0;
+    return jobs;
+}
+
+void testGraduation() {
+    auto teens = workingAdults();
+    teens.ageWeights = {0, 1};
+    auto jobs = fixedLaborForce();
+    jobs.monthlyJobLossProbability = 0;
+    jobs.monthlyJobFindingProbability = 0;
+    for (double participation : {0.0, 1.0}) {
+        teens.initialLaborForceParticipation = participation;
+        Simulation sim;
+        EducationConfig school;
+        school.programs.at(EducationLevel::HighSchool).monthlyDropoutProbability = 0;
+        school.pathways.clear();
+        sim.initializePopulation(200, 42, teens, jobs, school);
+        sim.run(11);
+        int graduates = 0;
+        for (const auto& p : sim.people()) {
+            if (p.age != 17) continue;
+            check(p.isStudent, "Student graduated before turning 18");
+            ++graduates;
+        }
+        check(graduates > 0, "Missing graduation cohort");
+        sim.step();
+        for (const auto& p : sim.people()) {
+            if (p.age != 18) continue;
+            check(!p.isStudent && p.education == EducationLevel::HighSchool, "Missing diploma");
+            check(p.employmentStatus == (participation ? Status::Employed : Status::OutsideLaborForce),
+                  "Graduation changed employment");
+        }
+    }
+}
+
+void testRetirement() {
+    auto jobs = fixedLaborForce();
+    jobs.retirementSavingsYears = 2;
+    jobs.monthlyJobLossProbability = 1;
+    auto adults = workingAdults();
+    adults.financialAccountOwnershipRate = 1;
+    adults.savingsLogStdDev = 0;
+    adults.medianFinancialBalance = 24000;
+    adults.unsecuredDebtRate = 0;
+    LivingCosts costs;
+    costs.housing = 450; // Total monthly essentials = 1000
+    Simulation sim(costs);
+    sim.initializePopulation(1, 42, adults, jobs);
+    sim.step();
+    const auto& p = sim.people().at(0);
+    check(p.employmentStatus == Status::Retired && p.hourlyWage == 0 && p.weeklyWorkHours == 0 &&
+          p.monthlyIncome.wages == 0 && p.monthlyIncome.governmentTransfers == 0 &&
+          p.savings == 23000, "Debt-free worker at threshold should retire and spend savings");
+    sim.step();
+    auto stats = sim.collectStatistics();
+    check(stats.retired == 1 && stats.outsideLaborForce == 1 && stats.employed + stats.unemployed == 0,
+          "Retirement should persist after spending down savings");
+
+    Person worker;
+    worker.age = 90;
+    worker.employmentStatus = Status::Employed;
+    worker.savings = 23999;
+    EmploymentSystem::updateRetirement(worker, jobs, 1000);
+    check(worker.isEmployed(), "Age alone triggered retirement");
+    worker.savings = 50000;
+    worker.debt = 1;
+    EmploymentSystem::updateRetirement(worker, jobs, 1000);
+    check(worker.isEmployed(), "Retired while in debt");
+    worker.debt = 0;
+    EmploymentSystem::updateRetirement(worker, jobs, 1000);
+    check(worker.employmentStatus == Status::Retired, "Debt-free worker failed to retire");
+}
+
+void testParticipation() {
+    auto jobs = fixedLaborForce();
+    jobs.monthlyStartSearchingProbability = 1;
+    jobs.monthlyStopSearchingProbability = 1;
+    jobs.monthlyQuitAndLeaveProbability = 1;
+    jobs.monthlyJobFindingProbability = 1;
+    jobs.monthlyJobLossProbability = 1;
+    Simulation sim;
+    sim.initializePopulation(1, 42, workingAdults(), jobs);
+    const auto& p = sim.people().at(0);
+    sim.step();
+    check(p.employmentStatus == Status::OutsideLaborForce && p.hourlyWage == 0 &&
+          p.weeklyWorkHours == 0 && p.monthlyIncome.wages == 0 &&
+          p.monthlyIncome.governmentTransfers == 0, "Voluntary exit should end pay without benefits");
+    sim.step();
+    auto stats = sim.collectStatistics();
+    check(stats.unemployed == 1 && stats.employed == 0 && stats.outsideLaborForce == 0 &&
+          p.monthlyIncome.governmentTransfers > 0, "New job seeker should spend a month unemployed");
+    sim.step();
+    stats = sim.collectStatistics();
+    check(stats.unemployed == 0 && stats.employed == 0 && stats.outsideLaborForce == 1 &&
+          p.monthlyIncome.governmentTransfers == 0, "Stopping search should end benefits without a hire");
+
+    Person student;
+    student.age = 15;
+    student.isStudent = true;
+    std::mt19937 rng(42);
+    EmploymentSystem::updateLaborForceParticipation(student, jobs, rng);
+    check(student.employmentStatus == Status::OutsideLaborForce, "Underage job seeker");
+    student.age = 16;
+    EmploymentSystem::updateLaborForceParticipation(student, jobs, rng);
+    check(student.employmentStatus == Status::Unemployed, "Eligible student cannot enter workforce");
+    for (auto status : {Status::Retired, Status::SelfEmployed}) {
+        Person other;
+        other.employmentStatus = status;
+        EmploymentSystem::updateLaborForceParticipation(other, jobs, rng);
+        check(other.employmentStatus == status, "Unexpected participation change");
+    }
+
+    jobs.monthlyStartSearchingProbability = 1.1;
+    try {
+        sim.initializePopulation(1, 42, workingAdults(), jobs);
+    } catch (const std::invalid_argument&) {
+        return;
+    }
+    throw std::runtime_error("Invalid participation probability accepted");
+}
+
+void testTransitions() {
+    auto jobs = fixedLaborForce();
     jobs.monthlyJobLossProbability = 0;
     jobs.monthlyJobFindingProbability = 0;
     jobs.medianHourlyWage = 30;
@@ -51,7 +177,7 @@ void testTransitions() {
 }
 
 void testPayrollAndBenefits() {
-    EmploymentConfig jobs;
+    auto jobs = fixedLaborForce();
     jobs.monthlyJobLossProbability = 1;
     jobs.monthlyJobFindingProbability = 1;
     jobs.partTimeProbability = 1;
@@ -85,7 +211,7 @@ void testPayrollAndBenefits() {
 
 void testSeededHistory() {
     Simulation sim;
-    EmploymentConfig jobs;
+    auto jobs = fixedLaborForce();
     jobs.monthlyJobLossProbability = 0.4;
     jobs.monthlyJobFindingProbability = 0.6;
     auto run = [&](unsigned seed) {
@@ -105,7 +231,7 @@ void testSeededHistory() {
 void testUnemploymentRate() {
     auto adults = workingAdults();
     adults.initialUnemploymentRate = 0.30;
-    EmploymentConfig jobs;
+    auto jobs = fixedLaborForce();
     jobs.monthlyJobLossProbability = 0.01;
     jobs.monthlyJobFindingProbability = 0.25;
     Simulation sim;
@@ -120,6 +246,9 @@ void testUnemploymentRate() {
 }
 
 int main() {
+    testGraduation();
+    testRetirement();
+    testParticipation();
     testTransitions();
     testPayrollAndBenefits();
     testSeededHistory();

@@ -5,6 +5,9 @@ struct MonthlyStatistics {
     
     int employed = 0;
     int unemployed = 0;
+    int outsideLaborForce = 0; // Ages 16+, including retirees
+
+    int retired = 0;
 
     double totalIncome = 0.0;
     double totalConsumption = 0.0;

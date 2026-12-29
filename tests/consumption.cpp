@@ -76,7 +76,9 @@ int main() {
     PopulationConfig adults;
     adults.ageWeights = {0, 0, 0, 1};
     adults.initialLaborForceParticipation = 0;
-    sim.initializePopulation(1, 42, adults);
+    EmploymentConfig jobs;
+    jobs.monthlyStartSearchingProbability = 0;
+    sim.initializePopulation(1, 42, adults, jobs);
     const double opening = sim.people()[0].savings;
     sim.step();
     check(sim.monthlyFlows().incomePaid, 0);

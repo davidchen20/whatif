@@ -10,7 +10,7 @@ void LivingCosts::validate() const {
     }
 }
 
-void settleConsumption(Person& p, const LivingCosts& costs, MonthlyFlows& flows) {
+void settleConsumption(Person& p, const LivingCosts& costs, MonthlyFlows& flows, double tuition) {
     auto& expenses = p.monthlyExpenses;
     // Taxes are already calculated. No debt service is scheduled yet.
     const bool adult = p.age >= 18;
@@ -18,7 +18,7 @@ void settleConsumption(Person& p, const LivingCosts& costs, MonthlyFlows& flows)
     expenses.food = adult ? costs.food : 0;
     expenses.transportation = adult ? costs.transportation : 0;
     expenses.healthcare = adult ? costs.healthcare : 0;
-    expenses.education = adult && p.isStudent ? costs.studentEducation : 0;
+    expenses.education = tuition + (adult && p.isStudent ? costs.studentEducation : 0);
     expenses.discretionary = 0;
     const double surplus = std::max(0.0, p.cashFlow());
     expenses.discretionary = surplus * std::clamp(

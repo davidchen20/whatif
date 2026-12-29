@@ -25,4 +25,4 @@ struct MonthlyFlows {
     }
 };
 
-void settleConsumption(Person& person, const LivingCosts& costs, MonthlyFlows& flows);
+void settleConsumption(Person& person, const LivingCosts& costs, MonthlyFlows& flows, double tuition = 0);
