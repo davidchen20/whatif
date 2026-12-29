@@ -1,10 +1,13 @@
 #include "Simulation.hpp"
 #include "systems/FiscalSystem.hpp"
+#include "systems/EmploymentSystem.hpp"
 #include "../generators/PopulationGenerator.hpp"
 #include <fstream>
 
-void Simulation::initializePopulation(int populationSize, unsigned int seed, const PopulationConfig& config) {
-    population = PopulationGenerator::generate(populationSize, seed, config);
+void Simulation::initializePopulation(int populationSize, unsigned int seed, const PopulationConfig& populationConfig, const EmploymentConfig& employmentConfig) {
+    employment = employmentConfig;
+    rng.seed(seed);
+    population = PopulationGenerator::generate(populationSize, seed, populationConfig, employment);
     currentMonth = 0;
     flows = {};
     government = {};
@@ -20,13 +23,8 @@ void Simulation::step() {
 
     flows = {};
     for (Person& p : population) {
-        // Calculate employment income
-        if (p.employmentStatus == EmploymentStatus::Employed) {
-            p.monthlyIncome.wages =
-                p.hourlyWage * p.weeklyWorkHours * (52.0 / 12.0);
-        } else {
-            p.monthlyIncome.wages = 0.0;
-        }
+        EmploymentSystem::updateEmployment(p, employment, rng);
+        EmploymentSystem::calculateWages(p);
 
         // taxes and benefits stuff
         FiscalSystem::applyPolicies(p, government, policy);

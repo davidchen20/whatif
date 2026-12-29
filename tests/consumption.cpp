@@ -75,7 +75,7 @@ int main() {
     // One adult, no wages or benefits other than UBI. The lender funds the entire transfer.
     PopulationConfig adults;
     adults.ageWeights = {0, 0, 0, 1};
-    adults.laborForceParticipation = 0;
+    adults.initialLaborForceParticipation = 0;
     sim.initializePopulation(1, 42, adults);
     const double opening = sim.people()[0].savings;
     sim.step();

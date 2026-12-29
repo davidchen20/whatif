@@ -60,21 +60,36 @@ int main() {
     PopulationConfig config;
     config.ageWeights = {0,0,0,1};
     config.educationWeights = {0,0,0,0,0,1};
-    config.laborForceParticipation = 1;
-    config.unemploymentRate = 0;
-    config.partTimeProbability = 1;
-    config.partTimeHours = 13;
-    config.wageLogStdDev = 0;
-    config.medianHourlyWage = 32;
+    config.initialLaborForceParticipation = 1;
+    config.initialUnemploymentRate = 0;
     config.financialAccountOwnershipRate = 0;
     config.unsecuredDebtRate = 1;
     config.debtLogStdDev = 0;
     config.medianUnsecuredDebt = 321;
-    for (const auto& p : PopulationGenerator::generate(100, 42, config)) {
+    EmploymentConfig jobs;
+    jobs.partTimeProbability = 1;
+    jobs.partTimeHours = 13;
+    jobs.wageLogStdDev = 0;
+    jobs.medianHourlyWage = 32;
+    jobs.monthlyJobLossProbability = 1;
+    for (const auto& p : PopulationGenerator::generate(100, 42, config, jobs)) {
         check(p.age >= 30 && p.age <= 39 && p.education == EducationLevel::Bachelor, "custom demographics");
         check(p.isEmployed() && p.hourlyWage == 32 && p.weeklyWorkHours == 13, "custom work");
         check(p.savings == 0 && p.netWorth() == -321, "custom config");
     }
+    // Changing initial unemployment should preserve each remaining worker's job draws.
+    auto allWorking = PopulationGenerator::generate(100, 42, config);
+    auto mixed = config;
+    mixed.initialUnemploymentRate = 0.5;
+    int stillWorking = 0;
+    for (const auto& p : PopulationGenerator::generate(100, 42, mixed)) {
+        if (!p.isEmployed()) continue;
+        ++stillWorking;
+        const auto& original = allWorking.at(p.id);
+        check(p.hourlyWage == original.hourlyWage && p.weeklyWorkHours == original.weeklyWorkHours,
+              "initial unemployment shifted job draws");
+    }
+    check(stillWorking > 0 && stillWorking < 100, "expected mixed employment");
     check(PopulationGenerator::generate(0, 42).empty(), "empty population");
     config.unsecuredDebtRate = 2;
     try {

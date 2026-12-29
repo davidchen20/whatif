@@ -2,6 +2,8 @@
 
 #include <array>
 
+// Defines the characteristics of the population at intialization
+
 struct PopulationConfig {
     // Starting weights and labor parameters are provisional. See docs/person-model.md.
     int maxAge = 100;
@@ -30,17 +32,8 @@ struct PopulationConfig {
     };
 
     // Employment (ages 16+)
-    double laborForceParticipation = 0.618;
-    double unemploymentRate = 0.04;
-
-    // Hourly wages
-    double medianHourlyWage = 24.51;
-    double wageLogStdDev = 0.56;
-
-    // Working Hours
-    double partTimeProbability = 0.169;
-    double fullTimeHours = 40.0;
-    double partTimeHours = 20.0;
+    double initialLaborForceParticipation = 0.618;
+    double initialUnemploymentRate = 0.04;
 
     // Census 2023 household proxies. Both log standard deviations are synthetic.
     double financialAccountOwnershipRate = 0.96;

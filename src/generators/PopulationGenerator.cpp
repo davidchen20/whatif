@@ -33,25 +33,25 @@ EducationLevel educationFor(int age, int category) {
 }
 }
 
-std::vector<Person> PopulationGenerator::generate(int size, unsigned int seed, const PopulationConfig& config) {
+std::vector<Person> PopulationGenerator::generate(int size, unsigned int seed, const PopulationConfig& populationConfig, const EmploymentConfig& employmentConfig) {
     if (size < 0) throw std::invalid_argument("Negative population size");
-    validateDistribution(config.financialAccountOwnershipRate, config.medianFinancialBalance,
-                    config.savingsLogStdDev);
-    validateDistribution(config.unsecuredDebtRate, config.medianUnsecuredDebt, config.debtLogStdDev);
-    validateWeights(config.ageWeights);
-    validateWeights(config.educationWeights);
-    validateDistribution(config.partTimeProbability, config.medianHourlyWage, config.wageLogStdDev);
-    if (config.maxAge < 80 || !(config.laborForceParticipation >= 0 && config.laborForceParticipation <= 1)
-        || !(config.unemploymentRate >= 0 && config.unemploymentRate <= 1)
-        || !(config.partTimeHours > 0 && config.partTimeHours <= config.fullTimeHours
-             && config.fullTimeHours <= 168))
+    validateDistribution(populationConfig.financialAccountOwnershipRate, populationConfig.medianFinancialBalance,
+                    populationConfig.savingsLogStdDev);
+    validateDistribution(populationConfig.unsecuredDebtRate, populationConfig.medianUnsecuredDebt, populationConfig.debtLogStdDev);
+    validateWeights(populationConfig.ageWeights);
+    validateWeights(populationConfig.educationWeights);
+    validateDistribution(employmentConfig.partTimeProbability, employmentConfig.medianHourlyWage, employmentConfig.wageLogStdDev);
+    if (populationConfig.maxAge < 80 || !(populationConfig.initialLaborForceParticipation >= 0 && populationConfig.initialLaborForceParticipation <= 1)
+        || !(populationConfig.initialUnemploymentRate >= 0 && populationConfig.initialUnemploymentRate <= 1)
+        || !(employmentConfig.partTimeHours > 0 && employmentConfig.partTimeHours <= employmentConfig.fullTimeHours
+             && employmentConfig.fullTimeHours <= 168))
         throw std::invalid_argument("Invalid age, labor rate or weekly hours");
 
     std::vector<Person> population(size);
     std::seed_seq demographicSeed{seed, 2u};
     std::mt19937 demographics(demographicSeed);
-    std::discrete_distribution<int> ageBand(config.ageWeights.begin(), config.ageWeights.end());
-    std::discrete_distribution<int> schooling(config.educationWeights.begin(), config.educationWeights.end());
+    std::discrete_distribution<int> ageBand(populationConfig.ageWeights.begin(), populationConfig.ageWeights.end());
+    std::discrete_distribution<int> schooling(populationConfig.educationWeights.begin(), populationConfig.educationWeights.end());
     std::seed_seq jobSeed{seed, 3u};
     std::mt19937 jobs(jobSeed);
     std::normal_distribution<double> wageShock;
@@ -79,29 +79,27 @@ std::vector<Person> PopulationGenerator::generate(int size, unsigned int seed, c
 
         p.id = i;
         const int start = 10 * ageBand(demographics);
-        p.age = std::uniform_int_distribution<int>(start, start == 80 ? config.maxAge : start + 9)(demographics);
+        p.age = std::uniform_int_distribution<int>(start, start == 80 ? populationConfig.maxAge : start + 9)(demographics);
         p.education = educationFor(p.age, schooling(demographics));
         p.isStudent = p.age >= 5 && p.age < 18;
 
         // Draw for everyone so employment changes do not shift later agents' draws.
-        const bool participates = real_dist(jobs) < config.laborForceParticipation;
-        const bool unemployed = real_dist(jobs) < config.unemploymentRate;
-        const bool partTime = real_dist(jobs) < config.partTimeProbability;
+        const bool participates = real_dist(jobs) < populationConfig.initialLaborForceParticipation;
+        const bool unemployed = real_dist(jobs) < populationConfig.initialUnemploymentRate;
+        const bool partTime = real_dist(jobs) < employmentConfig.partTimeProbability;
         const double shock = wageShock(jobs);
         if (p.age >= 16 && participates) {
-            p.employmentStatus = unemployed ? EmploymentStatus::Unemployed : EmploymentStatus::Employed;
-            if (!unemployed) {
-                p.weeklyWorkHours = partTime ? config.partTimeHours : config.fullTimeHours;
-                p.hourlyWage = config.medianHourlyWage * std::exp(config.wageLogStdDev * shock);
-                if (!std::isfinite(p.hourlyWage) || p.hourlyWage == 0)
-                    throw std::range_error("Wage outside representable range");
+            if (unemployed) {
+                p.employmentStatus = EmploymentStatus::Unemployed;
+            } else {
+                EmploymentSystem::hire(p, employmentConfig, partTime, shock);
             }
         }
 
-        p.savings = drawBalance(config.financialAccountOwnershipRate,
-                                config.medianFinancialBalance, config.savingsLogStdDev);
-        p.debt = drawBalance(config.unsecuredDebtRate,
-                             config.medianUnsecuredDebt, config.debtLogStdDev);
+        p.savings = drawBalance(populationConfig.financialAccountOwnershipRate,
+                                populationConfig.medianFinancialBalance, populationConfig.savingsLogStdDev);
+        p.debt = drawBalance(populationConfig.unsecuredDebtRate,
+                             populationConfig.medianUnsecuredDebt, populationConfig.debtLogStdDev);
         if (p.age < 18) p.savings = p.debt = 0;
         p.behavioralCharacteristics.propensityToConsume = real_dist(gen);
         p.behavioralCharacteristics.riskTolerance = real_dist(gen);

@@ -4,9 +4,11 @@
 #include "agents/Government.hpp"
 #include "config/PolicyConfig.hpp"
 #include "config/PopulationConfig.hpp"
+#include "config/EmploymentConfig.hpp"
 #include "systems/Consumption.hpp"
 #include "statistics/Statistics.hpp"
 #include <vector>
+#include <random>
 
 class Simulation {
     private:
@@ -14,9 +16,12 @@ class Simulation {
         std::vector<Person> population;
         Government government;
         PolicyConfig policy;
+        EmploymentConfig employment;
         LivingCosts costs;
         MonthlyFlows flows;
         int currentMonth = 0;
+
+        std::mt19937 rng;
 
     public:
         Simulation() = default;
@@ -25,7 +30,7 @@ class Simulation {
         const std::vector<Person>& people() const { return population; }
         const Government& getGovernment() const { return government; }
 
-        void initializePopulation(int populationSize, unsigned int seed, const PopulationConfig& config = {});
+        void initializePopulation(int populationSize, unsigned int seed, const PopulationConfig& populationConfig = {}, const EmploymentConfig& employmentConfig = {});
         void updatePolicy(const PolicyConfig& policy);
         void step();
         void run(int months);
