@@ -1,6 +1,7 @@
 #pragma once
 
 #include "config/EducationConfig.hpp"
+#include "config/FinancialShockConfig.hpp"
 #include "agents/Person.hpp"
 #include "agents/Government.hpp"
 #include "config/PolicyConfig.hpp"
@@ -20,6 +21,8 @@ class Simulation {
         EmploymentConfig employment;
         EducationConfig education;
         std::mt19937 educationRng;
+        FinancialShockConfig shocks;
+        std::mt19937 shockRng;
         LivingCosts costs;
         MonthlyFlows flows;
         int currentMonth = 0;
@@ -35,7 +38,7 @@ class Simulation {
 
         void initializePopulation(int populationSize, unsigned int seed,
             const PopulationConfig& populationConfig = {}, const EmploymentConfig& employmentConfig = {},
-            const EducationConfig& educationConfig = {});
+            const EducationConfig& educationConfig = {}, const FinancialShockConfig& shockConfig = {});
         void updatePolicy(const PolicyConfig& policy);
         void step();
         void run(int months);

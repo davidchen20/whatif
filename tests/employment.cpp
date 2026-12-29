@@ -71,7 +71,7 @@ void testRetirement() {
     LivingCosts costs;
     costs.housing[1] = 100; // Total monthly essentials = 1000
     Simulation sim(costs);
-    sim.initializePopulation(1, 42, adults, jobs);
+    sim.initializePopulation(1, 42, adults, jobs, {}, FinancialShockConfig{0, 0, 0});
     sim.step();
     const auto& p = sim.people().at(0);
     check(p.employmentStatus == Status::Retired && p.hourlyWage == 0 && p.weeklyWorkHours == 0 &&

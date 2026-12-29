@@ -49,7 +49,7 @@ void testDropoutAndTuition() {
     EmploymentConfig jobs;
     jobs.monthlyStartSearchingProbability = 0;
     Simulation sim;
-    sim.initializePopulation(200, 42, teens, jobs, config);
+    sim.initializePopulation(200, 42, teens, jobs, config, FinancialShockConfig{0, 0, 0});
     sim.run(12);
     int count = 0;
     for (const auto& p : sim.people()) {

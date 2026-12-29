@@ -36,10 +36,11 @@ struct IndividualExpenses {
     double discretionary = 0.0;
     double debtPayments = 0.0;
     double taxes = 0.0;
+    double unexpected = 0.0;
 
     double total() const {
         return housing + food + transportation + healthcare
-             + education + discretionary + debtPayments + taxes;
+             + education + discretionary + debtPayments + taxes + unexpected;
     }
 };
 

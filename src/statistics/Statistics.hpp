@@ -10,6 +10,7 @@ struct MonthlyStatistics {
     int retired = 0;
 
     double totalIncome = 0.0;
+    double unexpectedExpenses = 0.0; // Included in totalConsumption
     double totalConsumption = 0.0;
     double totalSavings = 0.0;
     double totalDebt = 0.0;

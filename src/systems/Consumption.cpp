@@ -41,12 +41,14 @@ void adjustLivingStandard(Person& p, int monthsPerStep) {
 
 void settleConsumption(Person& p, const LivingCosts& costs, MonthlyFlows& flows, double tuition) {
     auto& expenses = p.monthlyExpenses;
-    // Preserve taxes from FiscalSystem and reset last month's spending.
+    // Preserve this month's taxes and shocks when clearing previous spending.
+    const double unexpected = expenses.unexpected;
     const double taxes = expenses.taxes;
     const bool adult = p.age >= 18;
     adjustLivingStandard(p, costs.monthsPerLivingStandardChange);
     expenses = adult ? costs.essentials(p.livingStandard) : IndividualExpenses{};
     expenses.taxes = taxes;
+    expenses.unexpected = unexpected;
     expenses.education = tuition + (adult && p.isStudent ? costs.studentEducation : 0);
     double surplus = std::max(0.0, p.cashFlow());
     expenses.debtPayments = PersonalFinanceSystem::repayDebt(p, surplus);
@@ -63,7 +65,8 @@ void settleConsumption(Person& p, const LivingCosts& costs, MonthlyFlows& flows,
     flows.incomePaid += p.monthlyIncome.wages + p.monthlyIncome.investmentIncome
                       + p.monthlyIncome.other;
     flows.purchasesReceived += expenses.housing + expenses.food + expenses.transportation
-                            + expenses.healthcare + expenses.education + expenses.discretionary;
+                            + expenses.healthcare + expenses.education + expenses.discretionary
+                            + expenses.unexpected;
     flows.loansIssued += borrowed;
     flows.loanRepayments += expenses.debtPayments;
 }

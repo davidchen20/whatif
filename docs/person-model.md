@@ -296,3 +296,9 @@ After taxes and essential expenses, borrowers use a fraction of positive monthly
 The latest month's `Simulation::monthlyFlows()` groups employers, sellers and lenders into one external sector. Taxes and transfers move cash between people and government. Only wages, investment income and other private income count as external income. External lenders fund personal borrowing and any government deficit remaining after drawing down the treasury. Flows reset each month and on population initialization.
 
 Each month, the change in personal savings plus the change in treasury cash plus the external cash change should equal zero, within rounding error.
+
+## Financial shocks
+
+Pass a `FinancialShockConfig` as the sixth argument to `Simulation::initializePopulation`. Each adult faces independent monthly chances of medical expenses (1%, $2,000 median), repairs (2%, $1,000 median) and other expenses (1%, $500 median). These synthetic defaults use log-normal costs with a log standard deviation of 0.5. Set `costLogStdDev` to zero for fixed costs or use `FinancialShockConfig{0, 0, 0}` to disable all shocks. A separate random stream resets with the simulation seed.
+
+Each month's events add to `monthlyExpenses.unexpected` before debt repayment and discretionary spending. Savings and then new borrowing cover shortfalls. The CSV column `unexpected_expenses` is already included in `total_consumption`.

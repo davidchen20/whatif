@@ -1,4 +1,5 @@
 #include "Simulation.hpp"
+#include "systems/FinancialShockSystem.hpp"
 #include "systems/EducationSystem.hpp"
 #include "systems/FiscalSystem.hpp"
 #include "systems/EmploymentSystem.hpp"
@@ -7,7 +8,8 @@
 
 void Simulation::initializePopulation(int populationSize, unsigned int seed,
             const PopulationConfig& populationConfig, const EmploymentConfig& employmentConfig,
-            const EducationConfig& educationConfig) {
+            const EducationConfig& educationConfig, const FinancialShockConfig& shockConfig) {
+    shockConfig.validate();
     educationConfig.validate();
     education = educationConfig;
     std::seed_seq educationSeed{seed, 4u};
@@ -22,6 +24,9 @@ void Simulation::initializePopulation(int populationSize, unsigned int seed,
     }
     if (!std::isfinite(employmentConfig.retirementSavingsYears) || employmentConfig.retirementSavingsYears < 0)
         throw std::invalid_argument("Retirement savings years must be finite and nonnegative");
+    shocks = shockConfig;
+    std::seed_seq shockSeed{seed, 5u};
+    shockRng.seed(shockSeed);
     employment = employmentConfig;
     rng.seed(seed);
     population = PopulationGenerator::generate(populationSize, seed, populationConfig, employment);
@@ -54,6 +59,7 @@ void Simulation::step() {
     EmploymentSystem::assignIncomeBrackets(population);
     for (Person& p : population) {
         FiscalSystem::applyPolicies(p, government, policy);
+        FinancialShockSystem::applyShocks(p, shocks, shockRng);
         settleConsumption(p, costs, flows, EducationSystem::tuition(p, education));
 
         // Accumulate work experience
@@ -95,6 +101,7 @@ MonthlyStatistics Simulation::collectStatistics() const {
         s.employed += p.isEmployed() ? 1 : 0;
         s.unemployed += p.employmentStatus == EmploymentStatus::Unemployed ? 1 : 0;
         
+        s.unexpectedExpenses += p.monthlyExpenses.unexpected;
         s.totalIncome += p.monthlyIncome.total();
         s.totalSavings += p.savings;
         s.totalDebt += p.debt;
@@ -112,10 +119,10 @@ MonthlyStatistics Simulation::collectStatistics() const {
 void Simulation::exportCsv() const {
     std::ofstream file("statistics.csv");
 
-    file << "month,employed,unemployed,total_income,total_consumption,total_savings,total_debt,government_expenditure,government_debt,tax_revenue,outside_labor_force,retired\n";
+    file << "month,employed,unemployed,total_income,total_consumption,total_savings,total_debt,government_expenditure,government_debt,tax_revenue,outside_labor_force,retired,unexpected_expenses\n";
 
     for (const MonthlyStatistics& stats : history) {
         file << stats.month << "," << stats.employed << "," << stats.unemployed << "," << stats.totalIncome << "," << stats.totalConsumption << "," 
-                << stats.totalSavings << "," << stats.totalDebt << "," << stats.governmentExpenditure << "," << stats.governmentDebt << "," << stats.taxRevenue << "," << stats.outsideLaborForce << "," << stats.retired << '\n';
+                << stats.totalSavings << "," << stats.totalDebt << "," << stats.governmentExpenditure << "," << stats.governmentDebt << "," << stats.taxRevenue << "," << stats.outsideLaborForce << "," << stats.retired << "," << stats.unexpectedExpenses << '\n';
     }
 }
