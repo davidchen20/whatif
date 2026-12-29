@@ -7,16 +7,24 @@ struct Government {
     // monthly revenue
     double incomeTaxRevenue = 0.0;
 
+    double socialSecurityRevenue = 0;
+    double medicareRevenue = 0;
+    double employerPayroll = 0; // Already included in the two revenue totals
+
+    double healthcareWageTax = 0;
+    double healthcareExpenditure = 0;
+    double socialSecurityExpenditure = 0;
+    int beneficiaries = 0;
     // monthly expenditures
     double unemploymentExpenditure = 0.0;
     double ubiExpenditure = 0.0;
     
     double totalRevenue() const {
-        return incomeTaxRevenue;
+        return incomeTaxRevenue + socialSecurityRevenue + medicareRevenue + healthcareWageTax;
     }
 
     double totalExpenditure() const {
-        return unemploymentExpenditure + ubiExpenditure;
+        return unemploymentExpenditure + ubiExpenditure + socialSecurityExpenditure + healthcareExpenditure;
     }
 
     double budgetBalance() const {

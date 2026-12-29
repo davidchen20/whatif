@@ -82,3 +82,75 @@ class DashboardTests(unittest.TestCase):
         app.selectbox[0].select("baseline.csv").run()
         self.assertFalse(app.exception)
         self.assertNotIn("Households", app.segmented_control[0].options)
+
+    def test_progressive_tax_comparison(self):
+        app = AppTest.from_file(str(ANALYSIS / "dashboard.py"), default_timeout=20).run()
+        app.radio[0].set_value("New experiment").run()
+        for control in app.number_input:
+            if control.label in ("People", "Months", "Monthly UBI ($)"):
+                control.set_value({"People": 100, "Months": 12, "Monthly UBI ($)": 0}[control.label])
+        app.selectbox[0].select("US federal 2026 in alternative")
+        app.button[0].click().run()
+        self.assertFalse(app.exception)
+        frames = app.session_state["run"][0][0]
+        self.assertNotEqual(frames["Baseline"].tax_revenue.sum(), frames["Alternative"].tax_revenue.sum())
+        app.selectbox[0].select("US federal 2026 in both")
+        app.button[0].click().run()
+        self.assertFalse(app.exception)
+        frames = app.session_state["run"][0][0]
+        self.assertTrue(frames["Baseline"].equals(frames["Alternative"]))
+
+    def test_payroll_comparison(self):
+        app = AppTest.from_file(str(ANALYSIS / "dashboard.py"), default_timeout=20).run()
+        app.radio[0].set_value("New experiment").run()
+        for control in app.number_input:
+            if control.label in ("People", "Months", "Monthly UBI ($)"):
+                control.set_value({"People": 100, "Months": 12, "Monthly UBI ($)": 0}[control.label])
+        app.selectbox[1].select("Alternative only")
+        app.button[0].click().run()
+        app.segmented_control[0].set_value("Payroll").run()
+        self.assertFalse(app.exception)
+        base, alt = app.session_state["run"][0][0].values()
+        self.assertEqual(base.social_security_revenue.sum(), 0)
+        self.assertGreater(alt.social_security_revenue.sum(), 0)
+        self.assertGreater(alt.social_security_expenditure.sum(), 0)
+        self.assertEqual(len(app.get("plotly_chart")), 8)
+        app.segmented_control[0].set_value("Person").run()
+        self.assertIn("employee_payroll_tax", app.dataframe[1].value.columns)
+
+    def test_healthcare_comparison(self):
+        app = AppTest.from_file(str(ANALYSIS / "dashboard.py"), default_timeout=20).run()
+        app.radio[0].set_value("New experiment").run()
+        for field in app.number_input:
+            if field.label in ("People", "Months", "Monthly UBI ($)"):
+                field.set_value({"People": 100, "Months": 12, "Monthly UBI ($)": 0}[field.label])
+        for field in app.selectbox:
+            if field.label == "Baseline coverage":
+                field.select("Medicare-style")
+            if field.label == "Alternative coverage":
+                field.select("Universal")
+        app.run()
+        next(f for f in app.number_input if f.label == "Alternative extra wage tax (%)").set_value(2.)
+        app.button[0].click().run()
+        app.segmented_control[0].set_value("Healthcare").run()
+        self.assertFalse(app.exception)
+        base, alt = app.session_state["run"][0][0].values()
+        self.assertTrue((base.covered_people < 100).all())
+        self.assertTrue((alt.covered_people == 100).all())
+        self.assertEqual(alt.out_of_pocket_healthcare.sum(), 0)
+        self.assertGreater(alt.healthcare_wage_tax.sum(), 0)
+        self.assertAlmostEqual(alt.total_healthcare.iloc[0], base.total_healthcare.iloc[0])
+        self.assertEqual(len(app.get("plotly_chart")), 8)
+
+    def test_saved_healthcare_pair(self):
+        app = AppTest.from_file(str(ANALYSIS / "dashboard.py"), default_timeout=20).run()
+        app.selectbox[0].select("medicare.csv").run()
+        app.segmented_control[0].set_value("Healthcare").run()
+        self.assertFalse(app.exception)
+        self.assertEqual(app.selectbox[1].value.name, "universal_healthcare.csv")
+        base, universal = [table.value for table in app.dataframe[1:]]
+        self.assertEqual(len(base), 12)
+        self.assertTrue((universal.covered_people == 10000).all())
+        self.assertEqual(universal.out_of_pocket_healthcare.sum(), 0)
+        self.assertGreater(universal.healthcare_wage_tax.sum(), 0)
+        self.assertEqual(base.healthcare_wage_tax.sum(), 0)

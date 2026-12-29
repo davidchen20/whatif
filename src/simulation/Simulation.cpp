@@ -1,4 +1,6 @@
 #include "Simulation.hpp"
+#include "systems/HealthcareSystem.hpp"
+#include "systems/SocialSecuritySystem.hpp"
 #include "generators/HouseholdGenerator.hpp"
 #include "systems/HouseholdSystem.hpp"
 #include "systems/FinancialShockSystem.hpp"
@@ -50,6 +52,7 @@ void Simulation::initializePopulation(int populationSize, unsigned int seed,
         links.clear();
     }
     householdConfig = std::move(households);
+    populationSeed = seed;
     currentMonth = 0;
     flows = {};
     government = {};
@@ -61,6 +64,8 @@ void Simulation::updatePolicy(const PolicyConfig& policy) {
 }
 
 void Simulation::step() {
+    if (currentMonth == 0 && policy.payroll.enabled)
+        SocialSecuritySystem::initialize(population, policy.payroll, employment, populationSeed);
     FiscalSystem::beginMonth(government);
 
     flows = {};
@@ -77,15 +82,19 @@ void Simulation::step() {
     }
 
     EmploymentSystem::assignIncomeBrackets(population);
+    FiscalSystem::applyPolicies(population, links, government, policy, currentMonth % 12 + 1);
     for (Person& p : population) {
-        FiscalSystem::applyPolicies(p, government, policy);
         FinancialShockSystem::applyShocks(p, shocks, shockRng);
     }
     if (householdConfig)
-        HouseholdSystem::settleMonth(population, homes, links, *householdConfig, costs, education, flows, supportRng);
+        HouseholdSystem::settleMonth(population, homes, links, *householdConfig, costs, education, flows, supportRng, policy.healthcare);
     else
-        for (auto& p : population)
-            settleConsumption(p, costs, flows, EducationSystem::tuition(p, education));
+        for (auto& p : population) {
+            prepareConsumption(p, costs, EducationSystem::tuition(p, education));
+            HealthcareSystem::apply(p, policy.healthcare, flows);
+            settlePreparedConsumption(p, flows);
+        }
+    government.healthcareExpenditure = flows.publicHealthcare;
 
     for (auto& p : population) {
 
@@ -103,6 +112,7 @@ void Simulation::step() {
 
     const double previousDebt = government.debt;
     FiscalSystem::settleBudget(government);
+    flows.employerPayroll = government.employerPayroll;
     flows.governmentLoansIssued = government.debt - previousDebt;
 
     currentMonth++;

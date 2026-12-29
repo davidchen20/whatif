@@ -22,7 +22,10 @@ void writeStatisticsCsv(const std::filesystem::path& filename,
         file << ",households,mean_household_size,median_household_net_worth,"
                 "household_essentials_shortfall_rate,adult_shortfall_after_support_rate,"
                 "housing_costs_avoided,support_paid,joint_savings,joint_debt";
-    file << '\n';
+    file << ",income_tax_revenue,social_security_revenue,medicare_revenue,employer_payroll,"
+            "social_security_expenditure,beneficiaries,social_security_balance,"
+            "covered_people,public_healthcare,out_of_pocket_healthcare,healthcare_wage_tax,"
+            "healthcare_funding_balance,total_healthcare\n";
 
     for (const auto& row : history) {
         file << row.month << ',' << row.employed << ',' << row.unemployed
@@ -42,7 +45,14 @@ void writeStatisticsCsv(const std::filesystem::path& filename,
                  << ',' << row.medianHouseholdNetWorth << ',' << row.householdEssentialsShortfallRate
                  << ',' << row.adultShortfallAfterSupportRate << ',' << row.housingCostsAvoided
                  << ',' << row.supportPaid << ',' << row.jointSavings << ',' << row.jointDebt;
-        file << '\n';
+        file << ',' << row.incomeTaxRevenue << ',' << row.socialSecurityRevenue
+             << ',' << row.medicareRevenue << ',' << row.employerPayroll
+             << ',' << row.socialSecurityExpenditure << ',' << row.beneficiaries
+             << ',' << row.socialSecurityRevenue - row.socialSecurityExpenditure
+             << ',' << row.coveredPeople << ',' << row.healthcareExpenditure
+             << ',' << row.outOfPocketHealthcare << ',' << row.healthcareWageTax
+             << ',' << row.medicareRevenue + row.healthcareWageTax - row.healthcareExpenditure
+             << ',' << row.healthcareExpenditure + row.outOfPocketHealthcare << '\n';
     }
     file.close();
 }

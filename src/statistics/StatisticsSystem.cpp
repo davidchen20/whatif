@@ -137,6 +137,16 @@ MonthlyStatistics StatisticsSystem::collect(const std::vector<Person>& populatio
 
     s.governmentExpenditure = government.totalExpenditure();
     s.governmentDebt = government.debt;
+    s.healthcareExpenditure = government.healthcareExpenditure;
+    s.outOfPocketHealthcare = flows.outOfPocketHealthcare;
+    s.healthcareWageTax = government.healthcareWageTax;
+    s.coveredPeople = flows.coveredPeople;
+    s.incomeTaxRevenue = government.incomeTaxRevenue;
+    s.socialSecurityRevenue = government.socialSecurityRevenue;
+    s.medicareRevenue = government.medicareRevenue;
+    s.employerPayroll = government.employerPayroll;
+    s.socialSecurityExpenditure = government.socialSecurityExpenditure;
+    s.beneficiaries = government.beneficiaries;
     s.taxRevenue = government.totalRevenue();
     s.budgetBalance = government.budgetBalance();
     s.unemploymentExpenditure = government.unemploymentExpenditure;

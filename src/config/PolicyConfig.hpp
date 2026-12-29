@@ -1,4 +1,7 @@
 #pragma once
+#include "HealthcareConfig.hpp"
+#include "PayrollConfig.hpp"
+#include "TaxConfig.hpp"
 
 struct PolicyConfig {
     // Income taxation
@@ -11,4 +14,7 @@ struct PolicyConfig {
     // Universal basic income
     bool ubiEnabled = false;
     double monthlyUBI = 0.0;
+    TaxConfig tax;
+    PayrollConfig payroll;
+    HealthcareConfig healthcare;
 };

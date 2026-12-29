@@ -21,6 +21,21 @@ int main() try {
     bool households = false;
     if (!(std::cin >> households) && !std::cin.eof())
         throw std::invalid_argument("Invalid household mode");
+    bool progressive = false;
+    if (std::cin >> progressive) {
+        if (progressive) policy.tax.model = IncomeTaxModel::Federal2026;
+    } else if (!std::cin.eof()) throw std::invalid_argument("Invalid tax model");
+    if (!(std::cin >> policy.payroll.enabled) && !std::cin.eof())
+        throw std::invalid_argument("Invalid payroll mode");
+    int coverage;
+    auto& care = policy.healthcare;
+    if (std::cin >> coverage) {
+        if (coverage < 0 || coverage > 2 ||
+            !(std::cin >> care.eligibilityAge >> care.publicShare >> care.wageTaxRate))
+            throw std::invalid_argument("Invalid healthcare settings");
+        care.model = static_cast<HealthcareModel>(coverage);
+        care.validate();
+    }
     Simulation sim;
     sim.initializePopulation(population, seed, {}, jobs, {}, {},
                              households ? std::optional{HouseholdConfig{}} : std::nullopt);
@@ -30,7 +45,8 @@ int main() try {
     out.open("person.csv");
     out << std::setprecision(15)
         << "month,age,employment,student,income,taxes,transfers,spending,unexpected_expenses,"
-           "debt_payments,savings,debt,net_worth";
+           "debt_payments,savings,debt,net_worth,employee_payroll_tax,social_security_benefit,"
+           "public_healthcare,out_of_pocket_healthcare,healthcare_wage_tax";
     if (households) out << ",net_support,housing_contribution,net_joint_transfer";
     out << '\n';
     constexpr const char* statuses[] = {"Employed", "Unemployed", "Self-employed", "Retired", "Outside labor force"};
@@ -42,7 +58,8 @@ int main() try {
             << ',' << p.isStudent << ',' << p.monthlyIncome.total() << ',' << e.taxes
             << ',' << p.monthlyIncome.governmentTransfers << ',' << e.total() - e.taxes - e.debtPayments
             << ',' << e.unexpected << ',' << e.debtPayments << ',' << p.savings << ',' << p.debt
-            << ',' << p.netWorth();
+            << ',' << p.netWorth() << ',' << p.earnings.employeeTax << ',' << p.earnings.monthlyBenefit
+            << ',' << p.publicHealthcare << ',' << p.outOfPocketHealthcare << ',' << p.healthcareWageTax;
         if (households)
             out << ',' << p.netSupport << ',' << e.housing << ',' << p.householdTransfer - p.netSupport;
         out << '\n';

@@ -19,7 +19,7 @@ COLORS = ["#087e79", "#c75a29"]
 RATES = {"household_essentials_shortfall_rate", "adult_shortfall_after_support_rate",
          "share_negative_net_worth", "adult_essentials_shortfall_rate",
          "unemployment_rate", "labor_force_participation_rate", "savings_rate", "share_in_debt"}
-COUNTS = {"households", "mean_household_size", "population", "employed", "unemployed", "outside_labor_force", "retired", "students", "age"}
+COUNTS = {"covered_people", "beneficiaries", "households", "mean_household_size", "population", "employed", "unemployed", "outside_labor_force", "retired", "students", "age"}
 VIEWS = {
     "Overview": ["median_net_worth", "unemployment_rate", "gini_coefficient", "government_debt"],
     "Households": ["household_essentials_shortfall_rate", "median_household_net_worth",
@@ -30,13 +30,26 @@ VIEWS = {
     "Wealth": ["median_net_worth", "adult_median_net_worth", "share_negative_net_worth",
                "adult_essentials_shortfall_rate", "total_savings", "total_debt", "share_in_debt", "mean_savings", "median_savings", "mean_debt", "median_debt"],
     "Income": ["mean_income", "median_income", "disposable_income", "savings_rate", "total_consumption", "unexpected_expenses", "total_income", "gini_coefficient"],
-    "Government": ["government_debt", "budget_balance", "tax_revenue", "government_expenditure", "ubi_expenditure", "unemployment_expenditure"],
+    "Government": ["government_debt", "budget_balance", "tax_revenue", "government_expenditure", "public_healthcare", "ubi_expenditure", "unemployment_expenditure"],
+    "Healthcare": ["covered_people", "public_healthcare", "out_of_pocket_healthcare", "total_healthcare",
+                   "medicare_revenue", "healthcare_wage_tax", "healthcare_funding_balance", "budget_balance"],
+    "Payroll": ["social_security_revenue", "social_security_expenditure", "social_security_balance",
+                "beneficiaries", "medicare_revenue", "employer_payroll", "income_tax_revenue", "tax_revenue"],
     "Education": ["students", "population"],
-    "Person": ["net_worth", "debt", "income", "spending", "housing_contribution", "net_support", "net_joint_transfer", "savings", "taxes", "transfers", "unexpected_expenses", "debt_payments", "age"],
+    "Person": ["net_worth", "debt", "income", "spending", "housing_contribution", "net_support", "net_joint_transfer", "savings", "taxes", "employee_payroll_tax", "social_security_benefit", "public_healthcare", "out_of_pocket_healthcare", "healthcare_wage_tax", "transfers", "unexpected_expenses", "debt_payments", "age"],
 }
 
 
 HOUSEHOLD_LABELS = {
+    "covered_people": "People with public coverage",
+    "public_healthcare": "Public healthcare spending",
+    "out_of_pocket_healthcare": "Out-of-pocket healthcare",
+    "healthcare_wage_tax": "Additional healthcare wage tax",
+    "healthcare_funding_balance": "Healthcare funding balance",
+    "total_healthcare": "Total healthcare spending",
+    "beneficiaries": "Social Security recipients",
+    "employer_payroll": "Employer payroll contributions",
+    "tax_revenue": "Total tax revenue",
     "household_essentials_shortfall_rate": "Households below essentials",
     "adult_shortfall_after_support_rate": "Adults below essentials after support",
     "housing_costs_avoided": "Monthly housing costs avoided",
@@ -100,6 +113,27 @@ def color_to_rgba(color):
     return "rgba(" + ",".join(str(int(color[i:i+2], 16)) for i in (1, 3, 5)) + ",0.13)"
 
 
+def healthcare_controls(name):
+    modes = ["Off", "Medicare-style", "Universal"]
+    mode = st.selectbox(f"{name} coverage", modes)
+    age = 65
+    share = levy = 0
+    if mode != "Off":
+        if mode == "Medicare-style":
+            age = st.number_input(f"{name} eligibility age", 0, 100, 65)
+        share = st.slider(f"{name} public share (%)", 0, 100, 80 if mode == "Medicare-style" else 100)
+        levy = st.number_input(f"{name} extra wage tax (%)", 0., 100., 0., .1)
+    return modes.index(mode), age, share / 100, levy / 100
+
+
+def care_summary(settings):
+    mode, age, share, levy = settings
+    if mode == 0:
+        return "Off"
+    eligible = f"Ages {age}+" if mode == 1 else "Universal"
+    return f"{eligible}, {share:.0%} public share, {levy:.2%} extra wage tax"
+
+
 def run_controls():
     st.subheader("Run a comparison")
     st.caption("Compare the default economy with your settings using matching seeds.")
@@ -112,11 +146,27 @@ def run_controls():
     count = st.number_input("Seed pairs", 1, 50, 1)
     person = st.number_input("Track person ID", 0, population - 1, 0)
     st.markdown("**Alternative policy & economy**")
-    tax = st.slider("Income tax (%)", 0, 100, 20)
+    tax_mode = st.selectbox("Income tax model", [
+        "Flat in both", "US federal 2026 in alternative", "US federal 2026 in both"])
+    payroll_mode = st.selectbox("Payroll taxes & Social Security",
+                                ["Off", "Alternative only", "Both scenarios"])
+    if payroll_mode != "Off":
+        st.caption("Includes employer contributions, estimated prior earnings and retirement benefits "
+                   "from age 67. Choose healthcare coverage separately below.")
+    tax = st.slider("Alternative flat income tax (%)", 0, 100, 20, disabled=tax_mode != "Flat in both")
+    if tax_mode != "Flat in both":
+        st.caption("Federal brackets and standard deductions. Spouses file jointly in household mode. "
+                   "Unemployment benefits are taxable. UBI is exempt. No income tax credits.")
     ubi = st.number_input("Monthly UBI ($)", 0, 100000, 1000, 100)
     benefit = st.number_input("Unemployment benefit ($)", 0, 100000, 1000, 100)
     loss = st.slider("Monthly job loss (%)", 0., 100., 1., .1)
     retirement = st.number_input("Savings years to retire (0 disables)", 0, 100, 25)
+    with st.expander("Healthcare coverage", expanded=True):
+        st.caption("Choose who qualifies and how much the government pays. The optional tax applies "
+                   "to wages on top of existing taxes. Remaining costs use the general budget.")
+        care = (healthcare_controls("Baseline"), healthcare_controls("Alternative"))
+        if care[0] != care[1] and ubi:
+            st.caption("The alternative also includes UBI. Set UBI to $0 to isolate healthcare.")
     settings = (tax, ubi, benefit, loss, retirement)
     if not RUNNER.exists():
         st.warning("Build the simulation runner first.")
@@ -129,10 +179,15 @@ def run_controls():
                 runs = []
                 for i in range(count):
                     progress.progress((index * count + i) / (2 * count), text=f"{name} · seed {seed+i}")
-                    runs.append(simulate(population, months, seed+i, person, config, households=households))
+                    progressive = tax_mode == "US federal 2026 in both" or (
+                        index == 1 and tax_mode == "US federal 2026 in alternative")
+                    payroll = payroll_mode == "Both scenarios" or (index == 1 and payroll_mode == "Alternative only")
+                    runs.append(simulate(population, months, seed+i, person, config,
+                                         households=households, progressive=progressive, payroll=payroll,
+                                         healthcare=care[index]))
                 for j in range(2):
                     groups[j][name] = pd.concat([pair[j] for pair in runs], ignore_index=True)
-            st.session_state.run = (groups, person, seed, count, settings, population, months)
+            st.session_state.run = (groups, person, seed, count, settings, population, months, tax_mode, payroll_mode, care)
         except (RuntimeError, OSError, subprocess.TimeoutExpired) as error:
             st.error(str(error))
         finally:
@@ -151,7 +206,8 @@ with st.sidebar:
         first = st.selectbox("Reference", files, index=preferred, format_func=lambda f: f.name)
         others = [f for f in files if f != first]
         partner = {"baseline": "ubi", "ubi": "baseline", "household_baseline": "household_ubi",
-                   "household_ubi": "household_baseline"}.get(first.stem)
+                   "household_ubi": "household_baseline", "medicare": "universal_healthcare",
+                   "universal_healthcare": "medicare"}.get(first.stem)
         default = next((i for i, f in enumerate(others, 1) if f.stem == partner), 0)
         second = st.selectbox("Compare with", [None, *others], index=default,
                               format_func=lambda f: f.name if f else "No comparison")
@@ -162,7 +218,8 @@ with st.sidebar:
                 if "month" not in data or data.empty:
                     raise ValueError("Expected monthly simulation rows")
                 name = {"ubi": "UBI", "household_baseline": "Household baseline",
-                        "household_ubi": "Household UBI"}.get(path.stem, path.stem)
+                        "household_ubi": "Household UBI", "medicare": "Medicare-style",
+                        "universal_healthcare": "Universal + 3% wage tax"}.get(path.stem, path.stem)
                 frames[name] = data
             except (OSError, ValueError) as error:
                 st.error(f"{path.name} · {error}")
@@ -177,11 +234,13 @@ if live:
     if "run" not in st.session_state:
         st.info("Set the experiment parameters in the sidebar and click Run comparison.")
         st.stop()
-    groups, person, seed, count, settings, population, months = st.session_state.run
+    groups, person, seed, count, settings, population, months, tax_mode, payroll_mode, care = st.session_state.run
     frames = groups[0]
     tax, ubi, benefit, loss, retirement = settings
+    tax_summary = f"Flat tax 20% vs {tax}%" if tax_mode == "Flat in both" else tax_mode
     st.caption(f"Last run · {population:,} people · {months} months · {count} seed pair(s) starting at {seed}  "
-               f"· Alternative {tax}% tax, ${ubi:,} UBI, ${benefit:,} benefit, {loss:g}% job loss, {retirement} retirement years")
+               f"· {tax_summary} · Payroll {payroll_mode} · Alternative ${ubi:,} UBI, ${benefit:,} benefit, {loss:g}% job loss, {retirement} retirement years")
+    st.caption(f"Healthcare · Baseline {care_summary(care[0])} · Alternative {care_summary(care[1])}")
 else:
     st.caption("Monthly simulation results · Select New experiment in the sidebar to test a policy.")
 
@@ -195,6 +254,10 @@ elif live:
     st.caption("Individual model · Enable Model households and rerun for shared finances.")
 
 views = [v for v in VIEWS if (live or v != "Person") and (v != "Households" or modes == {True})]
+if not all("social_security_revenue" in df for df in frames.values()) or (live and payroll_mode == "Off"):
+    views.remove("Payroll")
+if not all("public_healthcare" in df for df in frames.values()):
+    views.remove("Healthcare")
 view = st.segmented_control("View", views, default="Overview", required=True, label_visibility="collapsed")
 if view == "Person":
     chosen = st.selectbox(f"Person {person} · select seed", range(seed, seed + count))
@@ -207,6 +270,18 @@ common = set.intersection(*(set(df.columns) for df in frames.values()))
 metrics = [m for m in VIEWS[view] if m in common]
 if view == "Overview" and len(metrics) < 4:
     metrics = [m for m in ["total_savings", "total_debt", "employed", "government_debt"] if m in common]
+if view == "Healthcare":
+    st.caption("Public payments cover routine care and medical shocks. The funding balance equals Medicare "
+               "payroll revenue plus the extra wage tax minus public payments. All values are monthly. "
+               "Age-based coverage is a simplified model. Prices and care use are synthetic.")
+if view == "Payroll":
+    st.caption("Monthly revenue includes employees and employers. Employer payroll is already included "
+               "in Social Security and Medicare revenue. Social Security balance subtracts modeled "
+               "retirement benefits only. See Healthcare for medical spending.")
+if view == "Person":
+    st.caption("Out-of-pocket healthcare is the patient's cost after coverage, before household sharing.")
+if view == "Person" and payroll_mode == "Off":
+    metrics = [m for m in metrics if m not in {"employee_payroll_tax", "social_security_benefit"}]
 if view == "Households":
     st.caption("A household falls short when combined after-tax income cannot cover housing, utilities, "
                "food, transportation and healthcare. Each household counts once. Net worth includes joint balances.")

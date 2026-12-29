@@ -31,6 +31,7 @@ class Simulation {
         std::mt19937 shockRng;
         LivingCosts costs;
         MonthlyFlows flows;
+        unsigned populationSeed = 0;
         int currentMonth = 0;
 
         std::mt19937 rng;

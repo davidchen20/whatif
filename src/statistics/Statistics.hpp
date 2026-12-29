@@ -17,6 +17,16 @@ struct MonthlyStatistics {
 
     double governmentExpenditure = 0.0;
     double governmentDebt = 0.0;
+    double healthcareExpenditure = 0;
+    double outOfPocketHealthcare = 0;
+    double healthcareWageTax = 0;
+    int coveredPeople = 0;
+    double incomeTaxRevenue = 0;
+    double socialSecurityRevenue = 0;
+    double medicareRevenue = 0;
+    double employerPayroll = 0;
+    double socialSecurityExpenditure = 0;
+    int beneficiaries = 0;
     double taxRevenue = 0.0;
 
     int population = 0;

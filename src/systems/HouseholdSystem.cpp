@@ -1,4 +1,5 @@
 #include "HouseholdSystem.hpp"
+#include "HealthcareSystem.hpp"
 #include "systems/EducationSystem.hpp"
 #include <algorithm>
 #include <cmath>
@@ -170,7 +171,8 @@ void jointAccounts(Household& home, std::vector<Person>& people, const std::vect
 
 void HouseholdSystem::settleMonth(std::vector<Person>& people, std::vector<Household>& homes,
         const std::vector<Relationship>& relationships, const HouseholdConfig& config,
-        const LivingCosts& costs, const EducationConfig& education, MonthlyFlows& flows, std::mt19937& rng) {
+        const LivingCosts& costs, const EducationConfig& education, MonthlyFlows& flows, std::mt19937& rng,
+        const HealthcareConfig& healthcare) {
     for (double p : {config.finance.childCostFraction, config.finance.jointDepositFraction,
                      config.support.maxSupportFraction, config.support.voluntarySupportProbability})
         if (!(p >= 0 && p <= 1)) throw std::invalid_argument("Invalid household fraction");
@@ -189,6 +191,7 @@ void HouseholdSystem::settleMonth(std::vector<Person>& people, std::vector<House
                 p.monthlyExpenses.transportation = base.transportation * config.finance.childCostFraction;
                 p.monthlyExpenses.healthcare = base.healthcare * config.finance.childCostFraction;
             }
+            HealthcareSystem::apply(p, healthcare, flows);
         }
         double individualHousing = 0;
         for (int id : home.memberIds) individualHousing += people[id].monthlyExpenses.housing;

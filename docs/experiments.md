@@ -71,3 +71,126 @@ Joint savings and debt are population totals. Household net worth sums
 personal and joint balances once per home before taking the median.
 **Person** reports personal balances, housing contributions, net support and
 net joint transfers. Positive transfers mean cash received.
+
+### Federal income tax experiments
+
+Under **New experiment**, choose **Income tax model**. The default retains
+flat taxation. To isolate the effect of federal taxation, choose **US federal
+2026 in alternative**, set monthly UBI to zero and leave other controls at
+baseline values. Choose **US federal 2026 in both** to compare UBI policies
+under the same progressive schedule.
+
+In C++, set `scenario.policy.tax.model = IncomeTaxModel::Federal2026`.
+The schedules in TaxConfig use the [IRS 2026 ordinary income tables and base
+standard deductions](https://www.irs.gov/irb/2025-45_IRB) for singles and
+married couples filing jointly. Spouse links identify joint returns. All
+others use the single schedule, including all agents in individual mode.
+Schedules stay constant across years. Use one tax model per run.
+
+The model includes wages, ordinary investment income and
+[unemployment benefits](https://www.irs.gov/individuals/employees/unemployment-compensation).
+It assumes simulated UBI is exempt. Flat mode retains wages and investment
+income only. The progressive approximation omits credits, dependent and senior
+deduction adjustments, itemization, special investment rates, other filing
+statuses, payroll taxes and state taxes.
+
+Month one begins a tax year. Each month annualizes year-to-date income,
+applies the deduction and brackets, then prorates annual liability by elapsed
+months. Spouses split cumulative liability in proportion to year-to-date income.
+Only the change in liability enters monthly taxes and revenue. Negative amounts
+represent refunds. Month twelve reconciles to modeled annual tax. This is a
+simulation convention, not a payroll withholding calculator.
+
+### Payroll taxes and retirement benefits
+
+Select **Payroll taxes & Social Security** under **New experiment**. Choose
+**Alternative only** with UBI set to zero and identical income tax schedules
+to isolate payroll and retirement policy. For UBI comparisons, select
+**Both scenarios**. The program defaults to off. Set
+`scenario.policy.payroll.enabled = true` in C++ before starting a run.
+Keep the program settings fixed for the run.
+
+The [IRS payroll rates](https://www.irs.gov/taxtopics/tc751) apply to wages.
+Employees and external employers each pay 6.2% Social Security up to the
+[2026 annual wage base](https://www.ssa.gov/cola/factsheets/2026.html)
+of $184,500 and 1.45% Medicare without a cap. Employee-only additional
+Medicare withholding is 0.9% of wages above $200,000 per worker. The model
+omits filing-status reconciliation and self-employment tax. Employer payments
+enter the government from the external sector and never reduce personal cash.
+
+Workers earn up to four [credits per year](https://www.ssa.gov/benefits/retirement/planner/credits.html)
+at $1,890 each. The model automatically claims at age 67 with 40 credits,
+including for workers who remain employed. Benefits use the
+[highest 35 completed years](https://www.ssa.gov/benefits/retirement/planner/stopwork.html)
+of capped wages, zero-filled, with the
+[2026 benefit formula](https://www.ssa.gov/oact/cola/piaformula.html) applied
+to every cohort. Benefit payments are untaxed in this model. All parameters
+stay in 2026 dollars. There is no wage indexing, COLA or early or delayed claim adjustment.
+
+Starting histories are synthetic. Each person draws a career wage from the
+employment distribution. From age 22 until the earlier of simulation start
+or claim age, each year has a 75% work probability and the configured
+part-time probability. A separate seeded random stream preserves matched
+populations. Disable with `policy.payroll.estimatePriorEarnings = false`
+to count only simulated earnings.
+
+The Payroll view reports monthly amounts. Employer contributions are a subset
+of combined revenue. Social Security balance subtracts worker retirement payments
+from total Social Security receipts. Survivor and disability payments are absent.
+Healthcare coverage is configured separately. All receipts enter the same treasury. Changes in
+government debt therefore cannot establish program solvency.
+
+### Healthcare coverage
+
+In **New experiment**, turn on households, select **US federal 2026 in both**
+and **Both scenarios** for payroll. Set monthly UBI to zero. Under **Healthcare
+coverage**, choose **Medicare-style** for the baseline and **Universal** for
+the alternative. Set the same public share to isolate eligibility. Set the
+alternative to 100% to remove patient charges for all modeled care.
+
+```cpp
+ScenarioConfig baseline;
+baseline.useHouseholds = true;
+baseline.policy.tax.model = IncomeTaxModel::Federal2026;
+baseline.policy.payroll.enabled = true;
+baseline.policy.healthcare = {HealthcareModel::Medicare, 65, .80, 0};
+auto universal = baseline;
+universal.policy.healthcare.model = HealthcareModel::Universal;
+universal.policy.healthcare.publicShare = 1.0;
+universal.policy.healthcare.wageTaxRate = 0.0;
+```
+
+Coverage defaults to off. The age-based preset takes inspiration from
+[Medicare cost sharing](https://www.medicare.gov/basics/costs/medicare-costs).
+Its age threshold and single payment fraction simplify real eligibility and
+benefits. Universal coverage ignores age. Neither includes premiums, deductibles,
+service exclusions, private insurance or changes in utilization. Existing
+synthetic costs represent gross provider bills. Individual mode has no routine
+child costs. Household mode includes them. Medical shocks currently affect
+adults only. Repairs and other shocks remain private expenses.
+
+The government pays providers directly before household sharing. Patient
+liability includes the unpaid portion of routine care and medical shocks.
+Fixed shared bill overrides apply after coverage. Public payments are outside
+personal cash income and household consumption. The Healthcare view reports
+monthly amounts. Total healthcare sums public payments and patient liability.
+Coverage counts eligible people with a positive public share even without claims.
+
+The optional extra wage tax is an employee-only fraction of all wages,
+independent of payroll settings. The healthcare funding balance compares
+Medicare payroll receipts plus this levy with public healthcare spending.
+All transactions use one treasury. General revenues or borrowing can cover a
+shortfall. The government budget balance also includes other public programs.
+
+### Saved universal healthcare comparison
+
+Run `cmake --build build --target whatif && ./build/whatif --healthcare`
+from the repository root to regenerate only `results/medicare.csv` and
+`results/universal_healthcare.csv`. In Saved results, select `medicare.csv`
+as the reference, then open Healthcare.
+
+The two runs use 10,000 people, seed 42, 12 months, households, 2026 progressive
+income tax, payroll taxes, Social Security and no UBI. The reference pays
+80% of modeled medical costs from age 65. The alternative pays 100% for
+everyone and adds a 3% employee wage tax. Differences reflect both the
+coverage change and its financing.

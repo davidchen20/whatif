@@ -17,6 +17,7 @@ void FinancialShockSystem::applyShocks(Person& person, const FinancialShockConfi
                                        std::mt19937& rng) {
     auto& unexpected = person.monthlyExpenses.unexpected;
     unexpected = 0;
+    person.medicalShock = 0;
     if (person.age < 18) return;
 
     std::normal_distribution<double> severity;
@@ -25,6 +26,7 @@ void FinancialShockSystem::applyShocks(Person& person, const FinancialShockConfi
         unexpected += median * std::exp(config.costLogStdDev * severity(rng));
     };
     apply(config.monthlyMedicalProbability, config.medianMedicalCost);
+    person.medicalShock = unexpected;
     apply(config.monthlyRepairProbability, config.medianRepairCost);
     apply(config.monthlyOtherProbability, config.medianOtherCost);
     if (!std::isfinite(unexpected))

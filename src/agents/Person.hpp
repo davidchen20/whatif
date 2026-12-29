@@ -1,4 +1,5 @@
 #pragma once
+#include "EarningsRecord.hpp"
 
 enum class EducationLevel {
     None,
@@ -76,6 +77,13 @@ struct Person {
 
     double netSupport = 0; // Person-to-person support only, included in householdTransfer.
     double householdTransfer = 0; // Net internal support and joint account transfers this month.
+    double medicalShock = 0; // Gross medical component of unexpected expenses.
+    double publicHealthcare = 0;
+    double outOfPocketHealthcare = 0; // Patient liability before household sharing.
+    double healthcareWageTax = 0;
+    EarningsRecord earnings;
+    double yearToDateIncome = 0; // Progressive federal tax base before deductions.
+    double yearToDateTax = 0;
     Income monthlyIncome;
     IndividualExpenses monthlyExpenses;
 

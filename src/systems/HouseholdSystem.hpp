@@ -1,5 +1,6 @@
 #pragma once
 
+#include "config/HealthcareConfig.hpp"
 #include "config/HouseholdConfig.hpp"
 #include "config/EducationConfig.hpp"
 #include "systems/Consumption.hpp"
@@ -11,5 +12,6 @@ public:
     static void settleMonth(std::vector<Person>& people, std::vector<Household>& homes,
                             const std::vector<Relationship>& relationships,
                             const HouseholdConfig& config, const LivingCosts& costs,
-                            const EducationConfig& education, MonthlyFlows& flows, std::mt19937& rng);
+                            const EducationConfig& education, MonthlyFlows& flows, std::mt19937& rng,
+                            const HealthcareConfig& healthcare = {});
 };

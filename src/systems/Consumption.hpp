@@ -41,6 +41,10 @@ struct LivingCosts {
 // Flows between people or government and the external sector during one month.
 struct MonthlyFlows {
     double incomePaid = 0;
+    double employerPayroll = 0;
+    double publicHealthcare = 0;
+    double outOfPocketHealthcare = 0;
+    int coveredPeople = 0;
     double governmentLoansIssued = 0;
     double purchasesReceived = 0;
     double loansIssued = 0;
@@ -50,7 +54,7 @@ struct MonthlyFlows {
     double supportPaid = 0; // Internal transfers, counted once.
 
     double externalCashChange() const {
-        return purchasesReceived + loanRepayments - incomePaid - loansIssued - governmentLoansIssued;
+        return purchasesReceived + publicHealthcare + loanRepayments - incomePaid - employerPayroll - loansIssued - governmentLoansIssued;
     }
 };
 
