@@ -62,6 +62,13 @@ In **New experiment**, turn on **Model mortality** for both scenarios. The
 `./build/whatif --mortality` to compare fixed membership with mortality.
 [Death timing and inheritance rules](docs/mortality.md) explain the assumptions.
 
+### Model independent living
+
+In **New experiment**, enable **Model households** and **Model independent living**.
+Use `./build/whatif --independent-living` for a matched CLI comparison. The
+[model rules](docs/independent-living.md) explain when adults can leave, when
+parents can help across homes, and how a sustained shortfall can trigger a return.
+
 ### Model births
 
 In **New experiment**, enable **Model households** and **Model births**.

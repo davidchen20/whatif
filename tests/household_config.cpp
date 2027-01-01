@@ -13,7 +13,10 @@ void checkDistribution(const auto& distribution) {
 
 int main() {
     const ScenarioConfig baseline;
-    const auto& [composition, finance, support] = baseline.households;
+    const auto& [composition, finance, support, moves] = baseline.households;
+    if (moves.enabled || moves.moveOutProbability != .02 ||
+        moves.studentMultiplier != .5 || moves.returnProbability != .5)
+        throw std::runtime_error("Unexpected independent living defaults");
     checkDistribution(composition.householdSizeDistribution);
     checkDistribution(composition.householdTypeDistribution);
     checkDistribution(composition.childrenDistribution);

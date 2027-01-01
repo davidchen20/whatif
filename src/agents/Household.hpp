@@ -33,6 +33,7 @@ struct SharedExpense {
     std::optional<ContributionStrategy> contributionStrategy; // Inherit household default when unset.
     std::vector<double> customWeights; // Same order as participantIds.
     std::optional<int> providerId; // Used for SingleProvider.
+    bool includeReturningResidents = true; // Cleared when a named subset is observed.
 };
 
 struct Household {

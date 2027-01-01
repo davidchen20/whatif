@@ -24,6 +24,13 @@ class DashboardTests(unittest.TestCase):
             simulate(10, 1, 42, 0, (20, -1, 1000, 1, 25))
         with self.assertRaisesRegex(RuntimeError, "healthcare settings"):
             simulate(10, 1, 42, 0, DEFAULTS, healthcare=("invalid",))
+        with self.assertRaisesRegex(RuntimeError, "Independent living requires households"):
+            simulate(10, 1, 42, 0, DEFAULTS, independent_living=True)
+        for param, field in (("move_out_probability", "moveOutProbability"),
+                             ("student_multiplier", "studentMultiplier"),
+                             ("return_probability", "returnProbability")):
+            with self.assertRaisesRegex(RuntimeError, field):
+                simulate(10, 1, 42, 0, DEFAULTS, households=True, **{param: 1.01})
         with self.assertRaisesRegex(RuntimeError, "Childcare requires households"):
             simulate(10, 1, 42, 0, DEFAULTS, childcare=True)
         with self.assertRaisesRegex(RuntimeError, "Births require households"):
@@ -67,6 +74,7 @@ class DashboardTests(unittest.TestCase):
             metadata["schema_version"] = 4
             del metadata["scenarios"]["statistics"]["births"]
             del metadata["scenarios"]["statistics"]["childcare"]
+            del metadata["scenarios"]["statistics"]["households"]["independentLiving"]
             manifest.write_text(json.dumps(metadata))
             result = subprocess.run([RUNNER.with_name("whatif"), "--replay", root / "bundle",
                                      root / "replay"], check=True, capture_output=True, text=True)
@@ -74,6 +82,7 @@ class DashboardTests(unittest.TestCase):
             replay = json.loads((root / "replay" / "experiment.json").read_text())
             self.assertFalse(replay["scenarios"]["statistics"]["births"]["enabled"])
             self.assertFalse(replay["scenarios"]["statistics"]["childcare"])
+            self.assertFalse(replay["scenarios"]["statistics"]["households"]["independentLiving"]["enabled"])
 
     def test_births(self):
         app = AppTest.from_file(str(ANALYSIS / "dashboard.py"), default_timeout=20).run()
@@ -120,8 +129,16 @@ class DashboardTests(unittest.TestCase):
             if control.label in ("People", "Months", "Seed pairs"):
                 control.set_value({"People": 100, "Months": 12, "Seed pairs": 3}[control.label])
         for control in app.toggle:
-            if control.label in ("Model births", "Model mortality", "Model childcare"):
+            if control.label in ("Model births", "Model mortality", "Model childcare", "Model independent living"):
                 control.set_value(True)
+        app.run()
+        for field in app.number_input:
+            if field.label == "Monthly move-out probability (%)":
+                field.set_value(12.)
+            elif field.label == "Enrolled student move-out multiplier":
+                field.set_value(.25)
+            elif field.label.startswith("Monthly return probability"):
+                field.set_value(75.)
         app.button[0].click().run()
         self.assertFalse(app.exception)
         self.assertEqual(len(app.get("plotly_chart")), 4)
@@ -131,6 +148,12 @@ class DashboardTests(unittest.TestCase):
         self.assertEqual(len(app.get("plotly_chart")), 4)
         for frame in app.session_state["run"][0][0].values():
             self.assertGreater(frame.school_expenses.sum(), 0)
+            self.assertTrue((frame[["departures", "returns_home"]] >= 0).all().all())
+        app.segmented_control[0].set_value("Households").run()
+        self.assertFalse(app.exception)
+        table = app.dataframe[0].value.set_index("Indicator")
+        for metric in ("Adults moving out this month", "Adults returning home this month"):
+            self.assertRegex(table.loc[metric, "Baseline"], r"^\d+(?:\.\d+)?$")
         with ZipFile(BytesIO(app.session_state["bundle"])) as archive, TemporaryDirectory() as folder:
             root = Path(folder)
             archive.extractall(root / "original")
@@ -138,7 +161,10 @@ class DashboardTests(unittest.TestCase):
             self.assertEqual(len(manifests), 6)
             for path in manifests:
                 metadata = json.loads(path.read_text())
-                self.assertEqual(metadata["schema_version"], 6)
+                self.assertEqual(metadata["schema_version"], 7)
+                moves = metadata["scenarios"]["statistics"]["households"]["independentLiving"]
+                self.assertEqual(moves, dict(enabled=True, moveOutProbability=.12,
+                                             studentMultiplier=.25, returnProbability=.75))
                 self.assertTrue(metadata["scenarios"]["statistics"]["childcare"])
                 births = metadata["scenarios"]["statistics"]["births"]
                 self.assertTrue(births["enabled"])

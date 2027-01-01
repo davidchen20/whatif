@@ -9,7 +9,7 @@ enum class RandomEvent : std::uint32_t {
     Medical = 1, MedicalCost = 2, Repair = 3, RepairCost = 4, Other = 5, OtherCost = 6,
     StartSearch = 10, StopSearch = 11, Quit = 12, JobLoss = 13, JobOffer = 14,
     PartTime = 15, Wage = 16, LaborEntry = 17, Retirement = 18, Dropout = 20, Pathway = 21, Support = 30,
-    CareerWage = 40, PriorWork = 41, PriorPartTime = 42, Mortality = 50, Birth = 51
+    CareerWage = 40, PriorWork = 41, PriorPartTime = 42, Mortality = 50, Birth = 51, MoveOut = 52, ReturnHome = 53
 };
 
 class KeyedRandom {

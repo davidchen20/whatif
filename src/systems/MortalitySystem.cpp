@@ -136,7 +136,9 @@ void MortalitySystem::settle(std::vector<Person>& people, std::vector<Household>
         distribute(p.savings + p.assets, p.debt, heirs[id], people, flows);
         // Keep the permanent slot and death age without stale earnings or expenses.
         const int age = p.age, birthMonth = p.birthMonth;
+        auto parents = std::move(p.parentIds);
         p = Person{};
+        p.parentIds = std::move(parents);
         p.id = id;
         p.age = age;
         p.birthMonth = birthMonth;

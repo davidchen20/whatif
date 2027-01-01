@@ -21,14 +21,14 @@ COLORS = ["#087e79", "#c75a29"]
 RATES = {"household_essentials_shortfall_rate", "adult_shortfall_after_support_rate",
          "share_negative_net_worth", "adult_essentials_shortfall_rate",
          "unemployment_rate", "labor_force_participation_rate", "savings_rate", "share_in_debt"}
-COUNTS = {"births", "children", "living_newborn_cohort", "deaths", "covered_people", "beneficiaries", "households", "mean_household_size",
+COUNTS = {"departures", "returns_home", "births", "children", "living_newborn_cohort", "deaths", "covered_people", "beneficiaries", "households", "mean_household_size",
           "population", "employed", "unemployed", "outside_labor_force", "retired", "students", "age"}
 VIEWS = {
     "Overview": ["median_net_worth", "unemployment_rate", "gini_coefficient", "government_debt"],
     "Households": ["household_essentials_shortfall_rate", "median_household_net_worth",
                    "adult_essentials_shortfall_rate", "adult_shortfall_after_support_rate",
                    "housing_costs_avoided", "support_paid", "joint_savings", "joint_debt",
-                   "households", "mean_household_size"],
+                   "households", "mean_household_size", "departures", "returns_home"],
     "Employment": ["employed", "unemployed", "labor_force_participation_rate", "outside_labor_force", "retired", "unemployment_rate"],
     "Wealth": ["median_net_worth", "adult_median_net_worth", "share_negative_net_worth",
                "adult_essentials_shortfall_rate", "total_savings", "total_debt", "share_in_debt", "mean_savings", "median_savings", "mean_debt", "median_debt"],
@@ -48,6 +48,8 @@ VIEWS = {
 
 
 HOUSEHOLD_LABELS = {
+    "departures": "Adults moving out this month",
+    "returns_home": "Adults returning home this month",
     "children": "Children under 18",
     "living_newborn_cohort": "Living people born during the run",
     "covered_people": "People with public coverage",
@@ -158,6 +160,15 @@ def run_controls():
     childcare = households and st.toggle("Model childcare", value=False,
                                          help="Include age-specific care and school expenses and childcare "
                                               "subsidies in both scenarios.")
+    moves = households and st.toggle("Model independent living", value=False,
+                                     help="Adults can leave a parent's home when they can afford to live alone "
+                                          "and return after three consecutive months of shortfalls.")
+    move_out, student_multiplier, return_chance = .02, .5, .5
+    if moves:
+        move_out = st.number_input("Monthly move-out probability (%)", 0., 100., 2., .1) / 100
+        student_multiplier = st.number_input("Enrolled student move-out multiplier", 0., 1., .5, .05)
+        return_chance = st.number_input("Monthly return probability after three short months (%)",
+                                        0., 100., 50., 1.) / 100
     birth_probability = DEFAULT_ANNUAL_BIRTH_PROBABILITY
     if births:
         birth_probability = st.number_input("Annual birth probability per eligible household (%)",
@@ -214,12 +225,14 @@ def run_controls():
                                              households=households, progressive=progressive, payroll=payroll,
                                              healthcare=care[index], archive=archive, label=name, mortality=mortality,
                                              births=births, annual_birth_probability=birth_probability,
-                                             childcare=childcare))
+                                             childcare=childcare, independent_living=moves,
+                                             move_out_probability=move_out, student_multiplier=student_multiplier,
+                                             return_probability=return_chance))
                     for j in range(2):
                         groups[j][name] = pd.concat([pair[j] for pair in runs], ignore_index=True)
             st.session_state.bundle = bundle.getvalue()
             st.session_state.run = (groups, person, seed, count, settings, population, months, tax_mode,
-                                    payroll_mode, care, mortality, birth_probability if births else None, childcare)
+                                    payroll_mode, care, mortality, birth_probability if births else None, childcare, moves)
         except (RuntimeError, OSError, subprocess.TimeoutExpired) as error:
             st.error(str(error))
         finally:
@@ -267,7 +280,7 @@ if live:
         st.info("Set the experiment parameters in the sidebar and click Run comparison.")
         st.stop()
     (groups, person, seed, count, settings, population, months, tax_mode, payroll_mode,
-     care, mortality, birth_probability, childcare) = st.session_state.run
+     care, mortality, birth_probability, childcare, moves) = st.session_state.run
     frames = groups[0]
     tax, ubi, benefit, loss, retirement = settings
     tax_summary = f"Flat tax 20% vs {tax}%" if tax_mode == "Flat in both" else tax_mode
@@ -276,7 +289,7 @@ if live:
     st.caption(f"Healthcare · Baseline {care_summary(care[0])} · Alternative {care_summary(care[1])}")
     birth_summary = "Off" if birth_probability is None else f"{birth_probability:.2%} annually per eligible household"
     st.caption(f"Mortality {'On' if mortality else 'Off'} · Births {birth_summary} "
-               f"· Childcare {'On' if childcare else 'Off'}")
+               f"· Childcare {'On' if childcare else 'Off'} · Independent living {'On' if moves else 'Off'}")
 else:
     st.caption("Monthly simulation results · Select New experiment in the sidebar to test a policy.")
 

@@ -9,10 +9,11 @@
 namespace fs = std::filesystem;
 
 namespace {
-Experiment example(bool healthcare, bool mortality, BirthConfig births, bool childcare) {
+Experiment example(bool healthcare, bool mortality, BirthConfig births, bool childcare,
+                   IndependentLivingConfig moves) {
     Experiment experiment(10000, 42, healthcare ? 12 : 120);
     ScenarioConfig baseline;
-    if (mortality || births.enabled || childcare) {
+    if (mortality || births.enabled || childcare || moves.enabled) {
         baseline.useHouseholds = true;
         experiment.addScenario("fixed", baseline);
         if (births.enabled) {
@@ -31,6 +32,10 @@ Experiment example(bool healthcare, bool mortality, BirthConfig births, bool chi
         if (childcare) {
             baseline.childcare = true;
             experiment.addScenario("childcare", baseline);
+        }
+        if (moves.enabled) {
+            baseline.households.independentLiving = moves;
+            experiment.addScenario("independent_living", baseline);
         }
     } else if (healthcare) {
         baseline.useHouseholds = true;
@@ -105,31 +110,48 @@ int main(int argc, char** argv) try {
     }
     bool healthcare = false, mortality = false, childcare = false;
     BirthConfig births;
+    IndependentLivingConfig moves;
     int index = 1;
     while (index < argc) {
         const std::string_view flag = argv[index];
+        auto readProbability = [&] {
+            if (++index == argc) throw std::invalid_argument("Missing value for " + std::string(flag));
+            const std::string value = argv[index];
+            std::size_t used;
+            double result = std::stod(value, &used);
+            if (used != value.size()) throw std::invalid_argument("Invalid value for " + std::string(flag));
+            return result;
+        };
         if (flag == "--healthcare") healthcare = true;
         else if (flag == "--mortality") mortality = true;
         else if (flag == "--childcare") childcare = true;
         else if (flag == "--births") births.enabled = true;
-        else if (flag == "--birth-probability" && index + 1 < argc) {
-            const std::string value = argv[++index];
-            std::size_t used;
-            births = {true, std::stod(value, &used)};
-            if (used != value.size()) throw std::invalid_argument("Invalid birth probability");
+        else if (flag == "--birth-probability") births = {true, readProbability()};
+        else if (flag == "--independent-living") moves.enabled = true;
+        else if (flag == "--move-out-probability") {
+            moves.enabled = true;
+            moves.moveOutProbability = readProbability();
+        } else if (flag == "--student-multiplier") {
+            moves.enabled = true;
+            moves.studentMultiplier = readProbability();
+        } else if (flag == "--return-probability") {
+            moves.enabled = true;
+            moves.returnProbability = readProbability();
         } else break;
         ++index;
     }
     const bool custom = argc == index + 2 && std::string_view(argv[index]) == "--output";
-    if ((!custom && argc != index) || (healthcare && (mortality || births.enabled || childcare)))
+    if ((!custom && argc != index) || (healthcare && (mortality || births.enabled || childcare || moves.enabled)))
         throw std::invalid_argument("Usage: whatif [--healthcare | [--mortality] [--births] "
-                                    "[--birth-probability P] [--childcare]] [--output DIR] | --replay SOURCE [DIR]");
+                                    "[--birth-probability P] [--childcare] [--independent-living] "
+                                    "[--move-out-probability P] [--student-multiplier M] [--return-probability P]] "
+                                    "[--output DIR] | --replay SOURCE [DIR]");
     const auto output = custom ? fs::path(argv[index + 1]) : freshPath();
     if (fs::exists(output)) throw std::invalid_argument("Output directory already exists");
-    auto experiment = example(healthcare, mortality, births, childcare);
+    auto experiment = example(healthcare, mortality, births, childcare, moves);
     experiment.run();
     experiment.exportBundle(output);
-    if (!custom && !mortality && !births.enabled && !childcare) experiment.exportResults("results");
+    if (!custom && !mortality && !births.enabled && !childcare && !moves.enabled) experiment.exportResults("results");
     std::cout << "Experiment saved in " << output << '\n';
 } catch (const std::exception& error) {
     std::cerr << error.what() << '\n';

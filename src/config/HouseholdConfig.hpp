@@ -77,9 +77,18 @@ struct FinancialSupportConfig {
     int dependentAgeLimit = 18; // Exclusive.
 };
 
+struct IndependentLivingConfig {
+    bool enabled = false;
+    double moveOutProbability = .02;
+    double studentMultiplier = .5;
+    double returnProbability = .5;
+    void validate() const;
+};
+
 struct HouseholdConfig {
     HouseholdCompositionConfig composition;
     HouseholdFinanceConfig finance;
     FinancialSupportConfig support;
+    IndependentLivingConfig independentLiving;
     void validate() const;
 };

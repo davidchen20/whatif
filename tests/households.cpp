@@ -1,3 +1,4 @@
+#include <algorithm>
 #include "generators/HouseholdGenerator.hpp"
 #include <cmath>
 #include <set>
@@ -50,6 +51,8 @@ int main() {
         check(links.emplace(from,to,role).second, "Duplicate relationship");
         if (role == R::Parent) {
             check(a.people[from].age >= a.people[to].age + 18, "Parent age gap");
+            const auto& parents = a.people[to].parentIds;
+            check(std::count(parents.begin(), parents.end(), from) == 1, "Missing or duplicate parent ID");
             if (obligation == SupportObligation::Mandatory) supported.insert(to);
         }
     }
@@ -58,6 +61,8 @@ int main() {
               "Missing inverse relationship");
     for (auto& person : a.people) {
         check(membership[person.id] >= 0, "Missing membership");
+        for (int parent : person.parentIds)
+            check(links.contains({parent,person.id,R::Parent}), "Unknown parent ID");
         if (person.age < 18) check(supported.contains(person.id), "Unsupported child");
     }
     int underTen = 0;

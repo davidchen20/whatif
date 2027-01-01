@@ -26,6 +26,7 @@ void writeStatisticsCsv(const std::filesystem::path& filename,
             "social_security_expenditure,beneficiaries,social_security_balance,"
             "covered_people,public_healthcare,out_of_pocket_healthcare,healthcare_wage_tax,"
             "healthcare_funding_balance,total_healthcare";
+    const bool moves = !history.empty() && history.front().independentLivingEnabled;
     const bool childcare = !history.empty() && history.front().childcareEnabled;
     const bool births = !history.empty() && history.front().birthsEnabled;
     const bool mortality = !history.empty() && history.front().mortalityEnabled;
@@ -34,6 +35,7 @@ void writeStatisticsCsv(const std::filesystem::path& filename,
     if (births || study || mortality) file << ",deaths";
     if (mortality)
         file << ",estate_repayments,debt_written_off,inheritance,unclaimed_estates,estate_asset_sales,public_care";
+    if (moves) file << ",departures,returns_home";
     if (childcare) file << ",childcare,school_expenses,other_care,childcare_subsidy";
     file << '\n';
 
@@ -71,6 +73,7 @@ void writeStatisticsCsv(const std::filesystem::path& filename,
             file << ',' << row.estateRepayments << ',' << row.debtWrittenOff
                  << ',' << row.inherited << ',' << row.unclaimedEstates << ',' << row.estateAssetSales
                  << ',' << row.publicCare;
+        if (moves) file << ',' << row.departures << ',' << row.returnsHome;
         if (childcare)
             file << ',' << row.childcare << ',' << row.schoolExpenses
                  << ',' << row.otherCare << ',' << row.childcareSubsidy;

@@ -1,5 +1,6 @@
 #include "simulation/Simulation.hpp"
 #include "simulation/KeyedRandom.hpp"
+#include <algorithm>
 #include <cmath>
 #include <stdexcept>
 
@@ -30,6 +31,8 @@ void decemberBirthday() {
     // because later arrivals can reallocate the population.
     auto child = [&]() -> const Person& { return sim.people().at(12); };
     check(child().birthMonth == 12, "Missing December birth");
+    const auto parents = child().parentIds;
+    const auto homeId = sim.households().front().id;
     for (int elapsed = 0; elapsed <= 18 * 12; ++elapsed) {
         const auto& p = child();
         check(p.age == elapsed / 12, "Age changed off anniversary");
@@ -40,6 +43,12 @@ void decemberBirthday() {
         if (p.age < 16) check(!p.isEmployed() && p.monthlyIncome.wages == 0, "Premature labor entry");
         if (elapsed == 192) check(p.isEmployed() && p.monthlyIncome.wages > 0, "Missed age-16 labor entry");
         check(p.monthlyIncome.governmentTransfers == (p.age >= 18 ? 500 : 0), "UBI age threshold");
+        if (p.age == 18) {
+            const auto& home = sim.households().front();
+            check(home.id == homeId && std::count(home.memberIds.begin(), home.memberIds.end(), p.id) == 1,
+                  "Birthday changed household membership");
+            check(parents == std::vector<int>{0} && p.parentIds == parents, "Lost parent at adulthood");
+        }
         if (elapsed < 216) sim.step();
     }
 }

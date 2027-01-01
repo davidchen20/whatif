@@ -2,6 +2,7 @@
 #include "KeyedRandom.hpp"
 #include "systems/MortalitySystem.hpp"
 #include "systems/BirthSystem.hpp"
+#include "systems/IndependentLiving.hpp"
 #include "systems/HealthcareSystem.hpp"
 #include "systems/SocialSecuritySystem.hpp"
 #include "generators/HouseholdGenerator.hpp"
@@ -39,6 +40,8 @@ void Simulation::initializePopulation(int populationSize, unsigned int seed,
         homes.clear();
         links.clear();
     }
+    nextHomeId = 0;
+    for (const auto& home : homes) nextHomeId = std::max(nextHomeId, home.id + 1);
     mortality = mortalityConfig;
     births = birthConfig;
     childcare = enableChildcare;
@@ -78,6 +81,8 @@ void Simulation::step() {
     MortalitySystem::settle(population, homes, links, mortality, rng, currentMonth + 1, flows);
     if (births.enabled)
         BirthSystem::settle(population, homes, links, births, householdConfig->support, rng, currentMonth + 1, flows);
+    if (householdConfig && householdConfig->independentLiving.enabled)
+        IndependentLiving::applyMoves(population, homes, links, nextHomeId, flows);
     government.unclaimedEstates = flows.unclaimedEstates;
     for (Person& p : population) {
         if (!p.alive()) continue;

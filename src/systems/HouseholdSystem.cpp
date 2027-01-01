@@ -1,4 +1,5 @@
 #include "HouseholdSystem.hpp"
+#include "IndependentLiving.hpp"
 #include "HealthcareSystem.hpp"
 #include "systems/EducationSystem.hpp"
 #include <algorithm>
@@ -51,8 +52,9 @@ double available(const Person& p) {
     return p.savings + p.cashFlow();
 }
 
-void split(SharedExpense& bill, const Household& home, std::vector<Person>& people,
-           std::vector<double>& shared, std::set<std::pair<int, Category>>& assigned) {
+template<class People, class Shares>
+void split(SharedExpense& bill, const Household& home, People& people,
+           Shares& shared, std::set<std::pair<int, Category>>& assigned) {
     auto member = field(bill.category);
     auto strategy = bill.contributionStrategy.value_or(home.defaultContributionStrategy);
     if (strategy == Strategy::Custom && bill.customWeights.size() != bill.participantIds.size())
@@ -115,7 +117,7 @@ void transfer(Person& payer, Person& recipient, double amount, MonthlyFlows& flo
 }
 
 void supportMembers(std::vector<Person>& people, const std::vector<Relationship>& links,
-                    const FinancialSupportConfig& config, MonthlyFlows& flows, const KeyedRandom& rng) {
+                    const FinancialSupportConfig& config, MonthlyFlows& flows, const KeyedRandom& rng, bool independent) {
     using O = SupportObligation;
     std::vector<int> guardians(people.size());
     std::vector<double> budget(people.size());
@@ -128,7 +130,7 @@ void supportMembers(std::vector<Person>& people, const std::vector<Relationship>
             auto& to = people.at(r.relatedPersonId);
             if (from.age < 18 || from.id == to.id) continue;
             if (r.type == RelationshipType::Guardian && to.age >= 18) continue;
-            if (r.type == RelationshipType::Parent && to.age >= config.dependentAgeLimit) continue;
+            if (r.type == RelationshipType::Parent && to.age >= (independent ? 18 : config.dependentAgeLimit)) continue;
             if (kind == O::Mandatory && (r.type == RelationshipType::Parent || r.type == RelationshipType::Guardian) && to.age < 18)
                 ++guardians[to.id];
             double limit = std::max(0., available(from));
@@ -196,6 +198,21 @@ void jointAccounts(Household& home, std::vector<Person>& people, const std::vect
 }
 }
 
+// Reuse the settlement split on a household-sized copy for a proposed departure.
+std::map<int, double> HouseholdSystem::forecastBills(Household home, const std::vector<Person>& people,
+                                                      const std::vector<IndividualExpenses>& standalone) {
+    std::map<int, Person> residents;
+    for (int id : home.memberIds) {
+        residents[id] = people[id];
+        residents[id].monthlyExpenses = standalone[id];
+    }
+    std::set<std::pair<int, Category>> assigned;
+    std::map<int, double> shared, required;
+    for (auto& bill : home.sharedExpenses) split(bill, home, residents, shared, assigned);
+    for (const auto& [id, p] : residents) required[id] = p.monthlyExpenses.essentials() + p.monthlyExpenses.education;
+    return required;
+}
+
 void HouseholdSystem::settleMonth(std::vector<Person>& people, std::vector<Household>& homes,
         const std::vector<Relationship>& relationships, const HouseholdConfig& config,
         const LivingCosts& costs, const EducationConfig& education, MonthlyFlows& flows, const KeyedRandom& rng,
@@ -204,6 +221,8 @@ void HouseholdSystem::settleMonth(std::vector<Person>& people, std::vector<House
                      config.support.maxSupportFraction, config.support.voluntarySupportProbability})
         if (!(p >= 0 && p <= 1)) throw std::invalid_argument("Invalid household fraction");
 
+    std::vector<IndividualExpenses> standalone;
+    if (config.independentLiving.enabled) standalone.resize(people.size());
     std::vector<bool> seen(people.size());
     std::vector<double> shared(people.size());
     for (auto& home : homes) {
@@ -227,6 +246,8 @@ void HouseholdSystem::settleMonth(std::vector<Person>& people, std::vector<House
                 p.monthlyExpenses.healthcare = base.healthcare * config.finance.childCostFraction;
             }
             HealthcareSystem::apply(p, healthcare, flows);
+            if (config.independentLiving.enabled)
+                standalone[p.id] = p.monthlyExpenses;
         }
         double individualHousing = 0;
         for (int id : home.memberIds) individualHousing += people[id].monthlyExpenses.housing;
@@ -238,7 +259,9 @@ void HouseholdSystem::settleMonth(std::vector<Person>& people, std::vector<House
     for (size_t i = 0; i < people.size(); ++i)
         if (people[i].alive() != seen[i])
             throw std::invalid_argument("Missing household membership");
-    supportMembers(people, relationships, config.support, flows, rng);
+    supportMembers(people, relationships, config.support, flows, rng, config.independentLiving.enabled);
+    if (config.independentLiving.enabled)
+        IndependentLiving::settle(people, homes, relationships, config, flows, rng, standalone);
     for (auto& home : homes)
         jointAccounts(home, people, shared, config.finance.jointDepositFraction, flows);
     for (auto& p : people) if (p.alive()) settlePreparedConsumption(p, flows);

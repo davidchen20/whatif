@@ -151,7 +151,8 @@ void allocate(Household& home, std::vector<Person>& people, double jointFraction
 }
 
 void HouseholdConfig::validate() const {
-    const auto& [c, f, rules] = *this;
+    const auto& [c, f, rules, moves] = *this;
+    moves.validate();
     for (const auto* d : {&c.householdSizeDistribution, &c.childrenDistribution,
                           &c.partnerAgeGapDistribution, &c.parentAgeGapDistribution})
         distribution(*d);
@@ -274,7 +275,9 @@ HouseholdPopulation HouseholdGenerator::generate(int size, unsigned seed, const 
     config.population.validate();
     config.employment.validate();
     config.households.validate();
-    const auto& [c, f, support] = config.households;
+    const auto& c = config.households.composition;
+    const auto& f = config.households.finance;
+    const auto& support = config.households.support;
     HouseholdPopulation result;
     std::vector<PopulationGenerator::Profile> profiles;
     std::seed_seq structureSeed{seed, 6u}, financeSeed{seed, 7u};
@@ -377,6 +380,8 @@ HouseholdPopulation HouseholdGenerator::generate(int size, unsigned seed, const 
     }
     result.people = PopulationGenerator::generateProfiles(size, seed, config.population,
                                                            config.employment, profiles);
+    for (const auto& link : result.relationships)
+        if (link.type == R::Parent) result.people[link.relatedPersonId].parentIds.push_back(link.personId);
     for (auto& home : result.households) allocate(home, result.people, f.jointBalanceFraction);
     return result;
 }

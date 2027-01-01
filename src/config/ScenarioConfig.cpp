@@ -122,10 +122,18 @@ void BirthConfig::validate() const {
     probability("births.annualProbability", annualProbability);
 }
 
+void IndependentLivingConfig::validate() const {
+    probability("independentLiving.moveOutProbability", moveOutProbability);
+    probability("independentLiving.studentMultiplier", studentMultiplier);
+    probability("independentLiving.returnProbability", returnProbability);
+}
+
 void ScenarioConfig::validate() const {
     births.validate();
     if (births.enabled && !useHouseholds)
         throw std::invalid_argument("Births require households");
+    if (households.independentLiving.enabled && !useHouseholds)
+        throw std::invalid_argument("Independent living requires households");
     if (childcare && !useHouseholds)
         throw std::invalid_argument("Childcare requires households");
     mortality.validate();

@@ -64,6 +64,8 @@ void family() {
         MortalitySystem::settle(people, homes, links, mortality, rng, month, flows);
         BirthSystem::settle(people, homes, links, {true,1}, {}, rng, month, flows);
         check(flows.deaths == 1 && flows.births == (month == 3), "Eligibility after death");
+        check(people[2].parentIds == std::vector<int>{0,1} &&
+              people[4].parentIds == std::vector<int>{1}, "Parent IDs after death");
         if (month == 3) check(has(1,4,R::Parent) && !has(0,4,R::Parent), "Dead parent");
     }
 }

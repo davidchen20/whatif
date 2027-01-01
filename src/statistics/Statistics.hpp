@@ -1,6 +1,8 @@
 #pragma once
 
 struct MonthlyStatistics {
+    bool independentLivingEnabled = false;
+    int departures = 0, returnsHome = 0;
     bool childcareEnabled = false;
     double childcare = 0, schoolExpenses = 0, otherCare = 0, childcareSubsidy = 0;
     bool birthsEnabled = false;

@@ -81,6 +81,11 @@ trial/
     ubi.csv
 ```
 
+Schema 7 records `households.independentLiving` and its three probability settings.
+Earlier bundles load with independent living disabled. Enabled runs export monthly
+`departures` and `returns_home` counts. See [independent living](independent-living.md)
+for the budget and transfer rules.
+
 Schema 6 adds the household-only `childcare` switch. Schemas 1–5 load with
 childcare disabled. Run `./build/whatif --childcare` to compare `fixed` and
 `childcare` with the same starting families. With `--births` or `--mortality`,

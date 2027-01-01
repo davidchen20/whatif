@@ -42,6 +42,9 @@ MonthlyStatistics StatisticsSystem::collect(const std::vector<Person>& populatio
     s.schoolExpenses = flows.schoolExpenses;
     s.otherCare = flows.otherCare;
     s.childcareSubsidy = flows.childcareSubsidy;
+    s.independentLivingEnabled = flows.independentLivingEnabled;
+    s.departures = flows.departures;
+    s.returnsHome = flows.returnsHome;
     s.birthsEnabled = flows.birthsEnabled;
     s.births = flows.births;
     s.newBorrowing = flows.loansIssued;

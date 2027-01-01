@@ -40,6 +40,8 @@ struct LivingCosts {
 
 // Flows between people or government and the external sector during one month.
 struct MonthlyFlows {
+    bool independentLivingEnabled = false;
+    int departures = 0, returnsHome = 0;
     bool childcareEnabled = false;
     double childcare = 0, schoolExpenses = 0, otherCare = 0, childcareSubsidy = 0;
     bool birthsEnabled = false;

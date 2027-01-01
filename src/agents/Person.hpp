@@ -1,5 +1,7 @@
 #pragma once
 #include "EarningsRecord.hpp"
+#include <array>
+#include <vector>
 
 enum class EducationLevel {
     None,
@@ -69,12 +71,24 @@ struct BehavioralCharacteristics {
     double propensityToRepayDebt = 0.4; // Fraction of surplus income typically spent to repay debt
 };
 
+struct ResidenceHistory {
+    std::array<double, 3> takeHome{};
+    int samples = 0;
+    int nextSample = 0;
+    int shortMonths = 0;
+    bool movedOut = false;
+    std::vector<int> fundingParents; // Pledged income for the pending departure.
+    enum class Move { None, Leave, Return } pending = Move::None;
+};
+
 struct Person {
     int id = -1;
+    std::vector<int> parentIds; // Known parents, retained after death or a change of household.
     int birthMonth = 0; // One-based for births during a run, zero for the opening cohort.
     int deathMonth = 0;
     bool alive() const { return deathMonth == 0; }
     bool publicCare = false;
+    ResidenceHistory residence;
 
     // Finances
     IncomeBracket incomeBracket = IncomeBracket::MiddleIncome;

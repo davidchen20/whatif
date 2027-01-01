@@ -31,6 +31,7 @@ class Simulation {
         LivingCosts costs;
         MonthlyFlows flows;
         unsigned populationSeed = 0;
+        int nextHomeId = 0;
         int currentMonth = 0;
 
     public:

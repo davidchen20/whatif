@@ -61,6 +61,7 @@ void BirthSystem::settle(std::vector<Person>& people, std::vector<Household>& ho
         }
 
         auto connect = [&](int relative, R forward, R reverse) {
+            if (forward == R::Parent) child.parentIds.push_back(relative);
             links.push_back({relative, id, forward, support.supportObligations.at(forward)});
             links.push_back({id, relative, reverse, support.supportObligations.at(reverse)});
         };
