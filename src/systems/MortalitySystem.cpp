@@ -1,4 +1,5 @@
 #include "MortalitySystem.hpp"
+#include "HouseholdSystem.hpp"
 #include <algorithm>
 #include <cmath>
 #include <stdexcept>
@@ -93,7 +94,7 @@ void repairBills(Household& home, const std::vector<Person>& people) {
 
 void MortalitySystem::settle(std::vector<Person>& people, std::vector<Household>& homes,
         std::vector<Relationship>& links, const MortalityConfig& config,
-        const KeyedRandom& rng, int month, MonthlyFlows& flows) {
+        const KeyedRandom& rng, int month, MonthlyFlows& flows, bool familyPlacement) {
     if (config.annualProbability.empty()) return;
     flows.mortalityEnabled = true;
     // Select everyone before distributing any estate. Same-month decedents cannot inherit.
@@ -115,13 +116,24 @@ void MortalitySystem::settle(std::vector<Person>& people, std::vector<Household>
     std::vector<std::vector<int>> heirs(people.size());
     std::vector<int> best(people.size());
     std::vector<bool> supported(people.size());
+    std::vector<int> homeOf, alternateParent;
+    if (familyPlacement) {
+        homeOf.assign(people.size(), -1);
+        alternateParent.assign(people.size(), -1);
+        for (size_t i = 0; i < homes.size(); ++i)
+            for (int id : homes[i].memberIds) homeOf[id] = static_cast<int>(i);
+    }
     for (const auto& link : links) {
         const auto& from = people.at(link.personId);
         const auto& to = people.at(link.relatedPersonId);
         if (!to.alive()) continue;
         if (from.alive()) {
             if (from.age >= 18 && (link.type == R::Parent || link.type == R::Guardian) &&
-                link.supportObligation == SupportObligation::Mandatory) supported[to.id] = true;
+                link.supportObligation == SupportObligation::Mandatory) {
+                if (!familyPlacement || homeOf[from.id] == homeOf[to.id]) supported[to.id] = true;
+                else if (link.type == R::Parent && (alternateParent[to.id] < 0 || from.id < alternateParent[to.id]))
+                    alternateParent[to.id] = from.id;
+            }
             continue;
         }
         const int rank = priority(link.type);
@@ -147,6 +159,7 @@ void MortalitySystem::settle(std::vector<Person>& people, std::vector<Household>
     std::erase_if(links, [&](const auto& link) {
         return !people.at(link.personId).alive() || !people.at(link.relatedPersonId).alive();
     });
+    std::vector<std::pair<int,int>> placements;
     for (auto& h : homes) {
         if (!std::erase_if(h.memberIds, [&](int id) { return !people.at(id).alive(); })) continue;
         const auto adult = std::find_if(h.memberIds.begin(), h.memberIds.end(),
@@ -156,7 +169,11 @@ void MortalitySystem::settle(std::vector<Person>& people, std::vector<Household>
             h.sharedSavings = h.sharedDebt = 0;
             h.sharedSavingsEnabled = h.sharedDebtEnabled = false;
             h.sharedExpenses.clear();
-            for (int id : h.memberIds) people[id].publicCare = true;
+            for (int id : h.memberIds) {
+                if (familyPlacement && alternateParent[id] >= 0)
+                    placements.emplace_back(id, alternateParent[id]);
+                else people[id].publicCare = true;
+            }
         } else {
             repairBills(h, people);
             for (int id : h.memberIds) {
@@ -165,6 +182,14 @@ void MortalitySystem::settle(std::vector<Person>& people, std::vector<Household>
             }
         }
         if (h.memberIds.size() == 1) h.type = HouseholdType::Single;
+    }
+    for (auto [child, parent] : placements) {
+        auto& old = homes[homeOf[child]];
+        auto& dest = homes[homeOf[parent]];
+        HouseholdSystem::removeMember(old, child, people);
+        HouseholdSystem::addMember(dest, child, people);
+        if (dest.type != HouseholdType::Multigenerational) dest.type = HouseholdType::Family;
+        people[child].publicCare = false;
     }
     std::erase_if(homes, [](const auto& h) { return h.memberIds.empty(); });
 }

@@ -8,6 +8,8 @@
 
 class HouseholdSystem {
 public:
+    static void removeMember(Household&, int id, const std::vector<Person>&);
+    static void addMember(Household&, int id, const std::vector<Person>&);
     static std::map<int, double> forecastBills(Household home, const std::vector<Person>&,
                                               const std::vector<IndividualExpenses>&);
     // Called once after taxes, benefits and shocks for the entire population.

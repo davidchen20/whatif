@@ -13,7 +13,8 @@ void checkDistribution(const auto& distribution) {
 
 int main() {
     const ScenarioConfig baseline;
-    const auto& [composition, finance, support, moves] = baseline.households;
+    const auto& [composition, finance, support, moves, marriageProbability, partnerships] = baseline.households;
+    if (partnerships.enabled() || marriageProbability != 0) throw std::runtime_error("Unexpected marriage probability default");
     if (moves.enabled || moves.moveOutProbability != .02 ||
         moves.studentMultiplier != .5 || moves.returnProbability != .5)
         throw std::runtime_error("Unexpected independent living defaults");

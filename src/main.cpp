@@ -10,10 +10,10 @@ namespace fs = std::filesystem;
 
 namespace {
 Experiment example(bool healthcare, bool mortality, BirthConfig births, bool childcare,
-                   IndependentLivingConfig moves) {
+                   IndependentLivingConfig moves, std::optional<double> marriage, std::optional<PartnershipConfig> partnerships) {
     Experiment experiment(10000, 42, healthcare ? 12 : 120);
     ScenarioConfig baseline;
-    if (mortality || births.enabled || childcare || moves.enabled) {
+    if (mortality || births.enabled || childcare || moves.enabled || marriage || partnerships.has_value()) {
         baseline.useHouseholds = true;
         experiment.addScenario("fixed", baseline);
         if (births.enabled) {
@@ -36,6 +36,11 @@ Experiment example(bool healthcare, bool mortality, BirthConfig births, bool chi
         if (moves.enabled) {
             baseline.households.independentLiving = moves;
             experiment.addScenario("independent_living", baseline);
+        }
+        if (marriage || partnerships.has_value()) {
+            baseline.households.monthlyMarriageProbability = marriage.value_or(0);
+            baseline.households.partnerships = partnerships.value_or(PartnershipConfig{});
+            experiment.addScenario(partnerships.has_value() ? "partnerships" : "marriage", baseline);
         }
     } else if (healthcare) {
         baseline.useHouseholds = true;
@@ -111,6 +116,8 @@ int main(int argc, char** argv) try {
     bool healthcare = false, mortality = false, childcare = false;
     BirthConfig births;
     IndependentLivingConfig moves;
+    std::optional<double> marriage;
+    std::optional<PartnershipConfig> partnerships;
     int index = 1;
     while (index < argc) {
         const std::string_view flag = argv[index];
@@ -127,6 +134,14 @@ int main(int argc, char** argv) try {
         else if (flag == "--childcare") childcare = true;
         else if (flag == "--births") births.enabled = true;
         else if (flag == "--birth-probability") births = {true, readProbability()};
+        else if (flag == "--matching-probability" || flag == "--separation-probability" || flag == "--divorce-probability") {
+            if (!partnerships) partnerships.emplace();
+            const double probability = readProbability();
+            if (flag == "--matching-probability") partnerships->matchingProbability = probability;
+            else if (flag == "--separation-probability") partnerships->separationProbability = probability;
+            else partnerships->divorceProbability = probability;
+        }
+        else if (flag == "--marriage-probability") marriage = readProbability();
         else if (flag == "--independent-living") moves.enabled = true;
         else if (flag == "--move-out-probability") {
             moves.enabled = true;
@@ -141,17 +156,18 @@ int main(int argc, char** argv) try {
         ++index;
     }
     const bool custom = argc == index + 2 && std::string_view(argv[index]) == "--output";
-    if ((!custom && argc != index) || (healthcare && (mortality || births.enabled || childcare || moves.enabled)))
+    if ((!custom && argc != index) || (healthcare && (mortality || births.enabled || childcare || moves.enabled || marriage || partnerships.has_value())))
         throw std::invalid_argument("Usage: whatif [--healthcare | [--mortality] [--births] "
-                                    "[--birth-probability P] [--childcare] [--independent-living] "
+                                    "[--matching-probability P] [--separation-probability P] [--divorce-probability P] "
+                                    "[--birth-probability P] [--marriage-probability P] [--childcare] [--independent-living] "
                                     "[--move-out-probability P] [--student-multiplier M] [--return-probability P]] "
                                     "[--output DIR] | --replay SOURCE [DIR]");
     const auto output = custom ? fs::path(argv[index + 1]) : freshPath();
     if (fs::exists(output)) throw std::invalid_argument("Output directory already exists");
-    auto experiment = example(healthcare, mortality, births, childcare, moves);
+    auto experiment = example(healthcare, mortality, births, childcare, moves, marriage, partnerships);
     experiment.run();
     experiment.exportBundle(output);
-    if (!custom && !mortality && !births.enabled && !childcare && !moves.enabled) experiment.exportResults("results");
+    if (!custom && !mortality && !births.enabled && !childcare && !moves.enabled && !marriage && !partnerships.has_value()) experiment.exportResults("results");
     std::cout << "Experiment saved in " << output << '\n';
 } catch (const std::exception& error) {
     std::cerr << error.what() << '\n';

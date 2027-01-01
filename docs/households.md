@@ -104,3 +104,67 @@ Use the same mode and seed on both sides of a policy comparison. The dashboard e
   Statistics attribute joint balances equally to current adults. The essentials
   shortfall measure compares individual after-tax income with assigned costs
   before support. It does not measure household poverty.
+
+## Marriage during a run
+
+After deaths, births and scheduled moves, each surviving pair of adult partners
+sharing a home can marry. A draw keyed to the month and both IDs determines
+the outcome. Marriage updates both relationship links before tax and support
+settlement. Under progressive taxation the couple's combined year-to-date
+income determines accrued joint tax, with credit for earlier withholding.
+Each partner takes on the scenario's spousal support obligation. Household
+membership, parentage and ownership of savings, assets and debt carry forward.
+
+### Matching and moving in
+
+Each month, an unpartnered adult who is the sole adult in their home can enter
+the pool with the scenario's matching probability. Dependents accompany the
+adult. A seeded random ordering pairs adjacent candidates. An unpaired adult,
+a directly linked pair, or a pair with a known common ancestor waits until a
+later month. Parent IDs survive deaths and moves. The simulator uses recorded
+kinship and has no geography, preferences or marriage-market calibration.
+
+The lower-ID adult's home ID survives the merge. Joint savings and joint debt
+are added separately. Personal accounts and parentage stay with their owners.
+The new household draws shared bill categories from the scenario settings,
+with equal contributions from participating adults. This replaces both former
+homes' bill arrangements. Matching alone creates reciprocal partner links.
+The pair first becomes eligible for marriage or separation the following month.
+
+### Separation, divorce and children
+
+A monthly separation draw applies to partners and a divorce draw applies to
+spouses. Dissolution takes precedence over marriage. Both adults become
+eligible for matching again the following month. The lower-ID adult keeps
+the home. This tie-break gives repeatable outcomes and favors the
+lower-ID adult for both housing and custody. The other adult receives a
+new home ID and an equal per-adult share of the old home's joint savings
+and debt in their personal accounts. Personal assets and debts stay with
+their owner. The original home keeps its outstanding bills with repaired
+participant and payer lists. The new home uses the shared-bill rule above.
+
+A child follows the departing adult when that adult is their only resident
+parent or guardian. Where caregivers remain in both homes, the child stays
+in the original home. Parent and guardian links survive the split. A
+nonresident parent can still pay the child's unmet costs under the existing
+support rules. Childcare subsidy eligibility uses the income in the child's
+home. Former partners have no spousal support obligation. This model uses
+one primary residence per child and omits alimony, court-ordered payment
+schedules, moving fees and visitation.
+
+Progressive filing uses the relationship in force that month. After divorce,
+each adult accrues tax individually on their own year-to-date income, with
+credit for the amount already withheld in their name. Removing the partnership
+also removes the former partner's estate priority. Children retain inheritance
+eligibility in either home. Survivor benefits are outside the model.
+
+### Placement after a caregiver dies
+
+With matching, separation or divorce enabled, a surviving parent or guardian
+in the child's home continues as caregiver. If another adult remains but
+there is no resident caregiver, the first remaining adult becomes a guardian.
+If the home loses its last adult, the child joins their living nonresident
+parent with the lowest ID when one is recorded. Otherwise the child stays
+in public care. Siblings can go to different homes under this rule. The
+former home's joint estate settles before placement. The model omits placement
+costs and extended-family foster placements.

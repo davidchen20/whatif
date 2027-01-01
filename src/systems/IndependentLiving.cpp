@@ -52,7 +52,9 @@ struct Residents {
 
 };
 
-void removeMember(Household& home, int id, const std::vector<Person>& people) {
+}
+
+void HouseholdSystem::removeMember(Household& home, int id, const std::vector<Person>& people) {
     const auto originalSize = home.memberIds.size();
     std::erase(home.memberIds, id);
     for (auto& bill : home.sharedExpenses) {
@@ -79,7 +81,7 @@ void removeMember(Household& home, int id, const std::vector<Person>& people) {
     if (home.memberIds.size() == 1) home.type = HouseholdType::Single;
 }
 
-void addReturningMember(Household& home, int id, const std::vector<Person>& people) {
+void HouseholdSystem::addMember(Household& home, int id, const std::vector<Person>& people) {
     for (auto& bill : home.sharedExpenses) {
         if (!bill.includeReturningResidents || bill.participantIds.size() != home.memberIds.size()) continue;
         if (!bill.customWeights.empty()) {
@@ -90,12 +92,11 @@ void addReturningMember(Household& home, int id, const std::vector<Person>& peop
                     total += bill.customWeights[i];
                     ++count;
                 }
-            bill.customWeights.push_back(count ? total / count : 1.);
+            bill.customWeights.push_back(people[id].age < 18 ? 0. : (count ? total / count : 1.));
         }
         bill.participantIds.push_back(id);
     }
     home.memberIds.push_back(id);
-}
 }
 
 void IndependentLiving::applyMoves(std::vector<Person>& people, std::vector<Household>& homes,
@@ -111,7 +112,7 @@ void IndependentLiving::applyMoves(std::vector<Person>& people, std::vector<Hous
         if (move == Move::Leave) {
             if (residents.parentHome(p, true) < 0 ||
                 std::any_of(funding.begin(), funding.end(), [&](int id) { return !people[id].alive(); })) continue;
-            removeMember(source, p.id, people);
+            HouseholdSystem::removeMember(source, p.id, people);
             residents.home[p.id] = static_cast<int>(homes.size());
             residents.updateType(source, people);
             auto& dest = homes.emplace_back();
@@ -121,8 +122,8 @@ void IndependentLiving::applyMoves(std::vector<Person>& people, std::vector<Hous
         } else {
             int dest = residents.parentHome(p, false);
             if (dest < 0 || (source.memberIds.size() == 1 && (source.sharedSavings || source.sharedDebt))) continue;
-            removeMember(source, p.id, people);
-            addReturningMember(homes[dest], p.id, people);
+            HouseholdSystem::removeMember(source, p.id, people);
+            HouseholdSystem::addMember(homes[dest], p.id, people);
             residents.home[p.id] = dest;
             residents.updateType(source, people);
             residents.updateType(homes[dest], people);
@@ -192,7 +193,7 @@ void IndependentLiving::settle(std::vector<Person>& people, const std::vector<Ho
         const double average = std::accumulate(h.takeHome.begin(), h.takeHome.end(), 0.) / 3;
         const int source = residents.home[p.id];
         Household projected = projectedHomes.contains(source) ? projectedHomes.at(source) : homes[source];
-        removeMember(projected, p.id, people);
+        HouseholdSystem::removeMember(projected, p.id, people);
         auto bills = HouseholdSystem::forecastBills(projected, people, standalone);
         std::map<int, double> adjusted;
         for (const auto& [id, required] : bills) {

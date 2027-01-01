@@ -85,10 +85,20 @@ struct IndependentLivingConfig {
     void validate() const;
 };
 
+struct PartnershipConfig {
+    double matchingProbability = 0;
+    double separationProbability = 0;
+    double divorceProbability = 0;
+    bool enabled() const { return matchingProbability || separationProbability || divorceProbability; }
+    void validate() const;
+};
+
 struct HouseholdConfig {
     HouseholdCompositionConfig composition;
     HouseholdFinanceConfig finance;
     FinancialSupportConfig support;
     IndependentLivingConfig independentLiving;
+    double monthlyMarriageProbability = 0;
+    PartnershipConfig partnerships;
     void validate() const;
 };

@@ -61,6 +61,8 @@ homes are removed, so household IDs need not match vector positions.
 - In household mode, an unsupported minor receives a mandatory support
   link from the first surviving adult. If none remain, minors stay together
   and public care covers unmet modeled bills after available resources.
+  With partnership transitions enabled, children whose home loses its last
+  adult can move to a surviving parent. See the [placement rules](households.md#placement-after-a-caregiver-dies).
   This simplified arrangement omits placement costs and new housing charges.
   Individual mode retains its original independent treatment of minors.
 

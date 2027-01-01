@@ -81,6 +81,23 @@ trial/
     ubi.csv
 ```
 
+Schema 9 adds `households.partnerships`. Earlier bundles replay with all three
+transition probabilities at zero. For a paired sensitivity run:
+
+```sh
+./build/whatif --matching-probability .05 --marriage-probability .02 --separation-probability .01 --divorce-probability .005 --output /tmp/whatif-partnerships
+```
+
+Compare `fixed.csv` with `partnerships.csv`. The latter counts monthly
+cohabitations, separations and divorces, plus marriages when that probability
+is positive. Each count represents a couple. The example rates are illustrative.
+
+Schema 8 adds `households.monthlyMarriageProbability`. Older bundles load with a
+probability of zero. For a sensitivity run, use `./build/whatif --marriage-probability 0.01`
+to compare fixed relationships with a 1% monthly chance of marriage per eligible
+cohabiting pair. The rate is a scenario assumption. The marriage scenario reports
+new couples married each month in the `marriages` CSV column.
+
 Schema 7 records `households.independentLiving` and its three probability settings.
 Earlier bundles load with independent living disabled. Enabled runs export monthly
 `departures` and `returns_home` counts. See [independent living](independent-living.md)

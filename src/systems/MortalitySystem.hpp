@@ -8,5 +8,5 @@
 namespace MortalitySystem {
 void settle(std::vector<Person>& people, std::vector<Household>& homes,
             std::vector<Relationship>& links, const MortalityConfig& config,
-            const KeyedRandom& rng, int month, MonthlyFlows& flows);
+            const KeyedRandom& rng, int month, MonthlyFlows& flows, bool familyPlacement = false);
 }

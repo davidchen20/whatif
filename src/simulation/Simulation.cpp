@@ -1,4 +1,5 @@
 #include "Simulation.hpp"
+#include "systems/PartnershipSystem.hpp"
 #include "KeyedRandom.hpp"
 #include "systems/MortalitySystem.hpp"
 #include "systems/BirthSystem.hpp"
@@ -78,11 +79,14 @@ void Simulation::step() {
             if (p.age == 5) EducationSystem::initializeStudent(p);
         }
     }
-    MortalitySystem::settle(population, homes, links, mortality, rng, currentMonth + 1, flows);
+    MortalitySystem::settle(population, homes, links, mortality, rng, currentMonth + 1, flows,
+                            householdConfig && householdConfig->partnerships.enabled());
     if (births.enabled)
         BirthSystem::settle(population, homes, links, births, householdConfig->support, rng, currentMonth + 1, flows);
     if (householdConfig && householdConfig->independentLiving.enabled)
         IndependentLiving::applyMoves(population, homes, links, nextHomeId, flows);
+    if (householdConfig && (householdConfig->monthlyMarriageProbability > 0 || householdConfig->partnerships.enabled()))
+        PartnershipSystem::settle(population, homes, links, nextHomeId, *householdConfig, rng, flows);
     government.unclaimedEstates = flows.unclaimedEstates;
     for (Person& p : population) {
         if (!p.alive()) continue;

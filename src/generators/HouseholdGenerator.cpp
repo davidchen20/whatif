@@ -151,7 +151,10 @@ void allocate(Household& home, std::vector<Person>& people, double jointFraction
 }
 
 void HouseholdConfig::validate() const {
-    const auto& [c, f, rules, moves] = *this;
+    const auto& [c, f, rules, moves, marriageProbability, partnerships] = *this;
+    partnerships.validate();
+    if (!(marriageProbability >= 0 && marriageProbability <= 1))
+        throw std::invalid_argument("monthlyMarriageProbability must be in [0, 1]");
     moves.validate();
     for (const auto* d : {&c.householdSizeDistribution, &c.childrenDistribution,
                           &c.partnerAgeGapDistribution, &c.parentAgeGapDistribution})

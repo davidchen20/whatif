@@ -75,6 +75,8 @@ class DashboardTests(unittest.TestCase):
             del metadata["scenarios"]["statistics"]["births"]
             del metadata["scenarios"]["statistics"]["childcare"]
             del metadata["scenarios"]["statistics"]["households"]["independentLiving"]
+            del metadata["scenarios"]["statistics"]["households"]["monthlyMarriageProbability"]
+            del metadata["scenarios"]["statistics"]["households"]["partnerships"]
             manifest.write_text(json.dumps(metadata))
             result = subprocess.run([RUNNER.with_name("whatif"), "--replay", root / "bundle",
                                      root / "replay"], check=True, capture_output=True, text=True)
@@ -161,7 +163,7 @@ class DashboardTests(unittest.TestCase):
             self.assertEqual(len(manifests), 6)
             for path in manifests:
                 metadata = json.loads(path.read_text())
-                self.assertEqual(metadata["schema_version"], 7)
+                self.assertEqual(metadata["schema_version"], 9)
                 moves = metadata["scenarios"]["statistics"]["households"]["independentLiving"]
                 self.assertEqual(moves, dict(enabled=True, moveOutProbability=.12,
                                              studentMultiplier=.25, returnProbability=.75))

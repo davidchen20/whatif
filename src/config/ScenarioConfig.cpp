@@ -128,10 +128,20 @@ void IndependentLivingConfig::validate() const {
     probability("independentLiving.returnProbability", returnProbability);
 }
 
+void PartnershipConfig::validate() const {
+    probability("partnerships.matchingProbability", matchingProbability);
+    probability("partnerships.separationProbability", separationProbability);
+    probability("partnerships.divorceProbability", divorceProbability);
+}
+
 void ScenarioConfig::validate() const {
+    if (households.partnerships.enabled() && !useHouseholds)
+        throw std::invalid_argument("Partnership transitions require households");
     births.validate();
     if (births.enabled && !useHouseholds)
         throw std::invalid_argument("Births require households");
+    if (households.monthlyMarriageProbability != 0 && !useHouseholds)
+        throw std::invalid_argument("Marriage transitions require households");
     if (households.independentLiving.enabled && !useHouseholds)
         throw std::invalid_argument("Independent living requires households");
     if (childcare && !useHouseholds)
