@@ -15,7 +15,7 @@ int main() {
     shocks.costLogStdDev = 0;
     shocks.monthlyMedicalProbability = shocks.monthlyRepairProbability = 1;
     shocks.monthlyOtherProbability = 0;
-    std::mt19937 rng(42);
+    KeyedRandom rng{42, 1};
     Person p;
     for (int age : {64, 65}) {
         p.age = age;

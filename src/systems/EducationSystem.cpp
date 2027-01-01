@@ -11,12 +11,12 @@ void enroll(Person& p, E program, int elapsed = 0) {
     p.monthsInProgram = elapsed;
 }
 
-void graduate(Person& p, const EducationConfig& config, std::mt19937& rng) {
+void graduate(Person& p, const EducationConfig& config, const KeyedRandom& rng) {
     p.education = p.pursuingEducation;
     enroll(p, E::None);
     const auto paths = config.pathways.find(p.education);
     if (paths == config.pathways.end()) return;
-    double draw = std::uniform_real_distribution<double>()(rng);
+    double draw = rng.uniform(p.id, RandomEvent::Pathway);
     for (const auto& path : paths->second) {
         draw -= path.probability;
         if (draw < 0) {
@@ -66,7 +66,7 @@ double EducationSystem::tuition(const Person& p, const EducationConfig& config) 
     return config.programs.at(p.pursuingEducation).monthlyTuition;
 }
 
-void EducationSystem::finishMonth(Person& p, const EducationConfig& config, std::mt19937& rng) {
+void EducationSystem::finishMonth(Person& p, const EducationConfig& config, const KeyedRandom& rng) {
     if (!p.isStudent || p.pursuingEducation == E::None) return;
     ++p.monthsInProgram;
     if (p.pursuingEducation == E::Primary || p.pursuingEducation == E::SomeHighSchool) {
@@ -78,7 +78,7 @@ void EducationSystem::finishMonth(Person& p, const EducationConfig& config, std:
         return;
     }
     const auto& program = config.programs.at(p.pursuingEducation);
-    if (std::bernoulli_distribution(program.monthlyDropoutProbability)(rng))
+    if (rng.uniform(p.id, RandomEvent::Dropout) < program.monthlyDropoutProbability)
         enroll(p, E::None);
     else if (p.monthsInProgram >= program.months)
         graduate(p, config, rng);

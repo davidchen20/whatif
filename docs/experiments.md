@@ -1,6 +1,16 @@
 # Comparing scenarios
 
-Use the same population, employment and education settings to start both scenarios with the same people and jobs. Each run resets the seeded random streams. As behavior diverges, later events can differ between scenarios.
+Use the same seed and population, household, employment and education settings for both runs. Initial population and household generation still use seeded sequential streams. Changing those settings can change which person an ID represents.
+
+## Matched random events
+
+[KeyedRandom](../src/simulation/KeyedRandom.hpp) uses Philox4x32-10 for monthly events. Its two 32-bit key words are the experiment seed and stable event number. The four counter words are person ID, one-based simulation month, draw index and zero. The index defaults to zero. Voluntary support uses the payer ID and indexes by recipient ID. Prior earnings use month zero and index annual decisions by age. Add new event numbers without reusing or renumbering existing ones.
+
+The first 53 output bits give a uniform draw in [0, 1). Normal draws use both halves of the block with Box–Muller. Occurrence and cost have separate event numbers. Disabling medical expenses leaves repair draws unchanged. A different policy can still change eligibility, event thresholds or available funds. Household payment order can affect amounts even when support draws match.
+
+Use the same build and settings for replay. Math libraries and initial population sampling can differ by toolchain. The bundled CSVs predate keyed draws. Regenerate both sides together for a new comparison.
+
+## C++ example
 
 ```cpp
 #include "simulation/Experiment.hpp"
@@ -130,8 +140,7 @@ stay in 2026 dollars. There is no wage indexing, COLA or early or delayed claim 
 Starting histories are synthetic. Each person draws a career wage from the
 employment distribution. From age 22 until the earlier of simulation start
 or claim age, each year has a 75% work probability and the configured
-part-time probability. A separate seeded random stream preserves matched
-populations. Disable with `policy.payroll.estimatePriorEarnings = false`
+part-time probability. Prior work and part-time draws are keyed separately for each person and age. Disable with `policy.payroll.estimatePriorEarnings = false`
 to count only simulated earnings.
 
 The Payroll view reports monthly amounts. Employer contributions are a subset

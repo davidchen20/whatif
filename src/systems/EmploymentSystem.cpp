@@ -27,23 +27,23 @@ void EmploymentSystem::updateRetirement(Person& person, const EmploymentConfig& 
 }
 
 void EmploymentSystem::updateLaborForceParticipation(
-    Person& person, const EmploymentConfig& config, std::mt19937& rng) {
+    Person& person, const EmploymentConfig& config, const KeyedRandom& rng) {
     if (person.age < 16) return;
 
-    auto occurs = [&](double probability) {
-        return probability > 0 && std::bernoulli_distribution(probability)(rng);
+    auto occurs = [&](RandomEvent event, double probability) {
+        return probability > 0 && rng.uniform(person.id, event) < probability;
     };
     switch (person.employmentStatus) {
         case EmploymentStatus::OutsideLaborForce:
-            if (occurs(config.monthlyStartSearchingProbability))
+            if (occurs(RandomEvent::StartSearch, config.monthlyStartSearchingProbability))
                 person.employmentStatus = EmploymentStatus::Unemployed;
             break;
         case EmploymentStatus::Unemployed:
-            if (occurs(config.monthlyStopSearchingProbability))
+            if (occurs(RandomEvent::StopSearch, config.monthlyStopSearchingProbability))
                 person.employmentStatus = EmploymentStatus::OutsideLaborForce;
             break;
         case EmploymentStatus::Employed:
-            if (occurs(config.monthlyQuitAndLeaveProbability))
+            if (occurs(RandomEvent::Quit, config.monthlyQuitAndLeaveProbability))
                 leaveJob(person, EmploymentStatus::OutsideLaborForce);
             break;
         case EmploymentStatus::SelfEmployed:
@@ -52,18 +52,15 @@ void EmploymentSystem::updateLaborForceParticipation(
     }
 }
 
-void EmploymentSystem::updateEmployment(Person& person, const EmploymentConfig& config, std::mt19937& rng) {
+void EmploymentSystem::updateEmployment(Person& person, const EmploymentConfig& config, const KeyedRandom& rng) {
     const auto effects = config.effectsFor(person.education);
-    std::uniform_real_distribution<double> chance(0.0, 1.0);
 
     if (person.employmentStatus == EmploymentStatus::Employed) {
-        if (chance(rng) < config.monthlyJobLossProbability * effects.jobLoss) layOff(person);
+        if (rng.uniform(person.id, RandomEvent::JobLoss) < config.monthlyJobLossProbability * effects.jobLoss) layOff(person);
     } else if (person.employmentStatus == EmploymentStatus::Unemployed) {
-        if (chance(rng) < config.monthlyJobFindingProbability * effects.jobFinding) {
-            std::normal_distribution<double> wageShock;
-
-            bool partTime = chance(rng) < config.partTimeProbability;
-            double shock = wageShock(rng);
+        if (rng.uniform(person.id, RandomEvent::JobOffer) < config.monthlyJobFindingProbability * effects.jobFinding) {
+            bool partTime = rng.uniform(person.id, RandomEvent::PartTime) < config.partTimeProbability;
+            double shock = rng.normal(person.id, RandomEvent::Wage);
 
             hire(person, config, partTime, shock);
         }

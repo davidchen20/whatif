@@ -10,7 +10,7 @@ void check(bool result, const char* message) {
 }
 
 void testPathways() {
-    std::mt19937 rng(42);
+    KeyedRandom rng{42, 1};
     EducationConfig config;
     for (auto& [level, program] : config.programs) program.monthlyDropoutProbability = 0;
     for (E destination : {E::Vocational, E::Associate, E::Doctorate, E::Professional}) {
@@ -74,7 +74,7 @@ void testDropoutAndTuition() {
     p.age = 16;
     p.employmentStatus = EmploymentStatus::Employed;
     EducationSystem::initializeStudent(p);
-    std::mt19937 rng(9);
+    KeyedRandom rng{9, 1};
     config.programs.at(E::HighSchool).monthlyDropoutProbability = 1;
     EducationSystem::finishMonth(p, config, rng);
     check(!p.isStudent && p.education == E::SomeHighSchool && p.isEmployed(),
@@ -90,7 +90,7 @@ void testEmploymentEffects() {
     Person p;
     p.education = E::Bachelor;
     p.employmentStatus = EmploymentStatus::Unemployed;
-    std::mt19937 rng(7);
+    KeyedRandom rng{7, 1};
     EmploymentSystem::updateEmployment(p, jobs, rng);
     check(p.hourlyWage == 1.5 * jobs.medianHourlyWage, "Degree wage multiplier");
     EmploymentSystem::updateEmployment(p, jobs, rng);

@@ -4,7 +4,7 @@
 #include "config/HouseholdConfig.hpp"
 #include "config/EducationConfig.hpp"
 #include "systems/Consumption.hpp"
-#include <random>
+#include "simulation/KeyedRandom.hpp"
 
 class HouseholdSystem {
 public:
@@ -12,6 +12,6 @@ public:
     static void settleMonth(std::vector<Person>& people, std::vector<Household>& homes,
                             const std::vector<Relationship>& relationships,
                             const HouseholdConfig& config, const LivingCosts& costs,
-                            const EducationConfig& education, MonthlyFlows& flows, std::mt19937& rng,
+                            const EducationConfig& education, MonthlyFlows& flows, const KeyedRandom& rng,
                             const HealthcareConfig& healthcare = {});
 };

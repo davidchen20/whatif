@@ -2,7 +2,7 @@
 #include <algorithm>
 #include <cmath>
 #include <numeric>
-#include <random>
+#include "simulation/KeyedRandom.hpp"
 #include <stdexcept>
 
 namespace {
@@ -31,18 +31,15 @@ void SocialSecuritySystem::initialize(std::span<Person> people, const PayrollCon
         if (!std::isfinite(limit) || limit <= 0) throw std::invalid_argument("Invalid payroll threshold");
     if (config.claimAge < 1) throw std::invalid_argument("Invalid claim age");
     if (!config.estimatePriorEarnings) return;
-    std::seed_seq historySeed{seed, 10u};
-    std::mt19937 rng(historySeed);
-    std::normal_distribution<double> shock;
-    std::bernoulli_distribution worked(config.priorWorkProbability);
-    std::bernoulli_distribution partTime(jobs.partTimeProbability);
+    const KeyedRandom rng(seed, 0);
     for (auto& p : people) {
         // Synthetic careers ending before the first simulated year, in 2026 dollars.
         const double hourly = jobs.medianHourlyWage * jobs.effectsFor(p.education).startingWage
-                            * std::exp(jobs.wageLogStdDev * shock(rng));
+                            * std::exp(jobs.wageLogStdDev * rng.normal(p.id, RandomEvent::CareerWage));
         for (int age = 22; age < std::min(p.age, config.claimAge); ++age) {
-            if (!worked(rng)) continue;
-            const double wages = hourly * 52 * (partTime(rng) ? jobs.partTimeHours : jobs.fullTimeHours);
+            if (rng.uniform(p.id, RandomEvent::PriorWork, age) >= config.priorWorkProbability) continue;
+            const double wages = hourly * 52 * (rng.uniform(p.id, RandomEvent::PriorPartTime, age) < jobs.partTimeProbability
+                                                 ? jobs.partTimeHours : jobs.fullTimeHours);
             p.earnings.credits += credits(wages, config);
             saveYear(p.earnings, wages, config);
         }

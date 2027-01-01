@@ -299,7 +299,7 @@ Each month, the change in personal savings plus the change in treasury cash plus
 
 ## Financial shocks
 
-Pass a `FinancialShockConfig` as the sixth argument to `Simulation::initializePopulation`. Each adult faces independent monthly chances of medical expenses (1%, $2,000 median), repairs (2%, $1,000 median) and other expenses (1%, $500 median). These synthetic defaults use log-normal costs with a log standard deviation of 0.5. Set `costLogStdDev` to zero for fixed costs or use `FinancialShockConfig{0, 0, 0}` to disable all shocks. A separate random stream resets with the simulation seed.
+Pass a `FinancialShockConfig` as the sixth argument to `Simulation::initializePopulation`. Each adult faces independent monthly chances of medical expenses (1%, $2,000 median), repairs (2%, $1,000 median) and other expenses (1%, $500 median). These synthetic defaults use log-normal costs with a log standard deviation of 0.5. Set `costLogStdDev` to zero for fixed costs or use `FinancialShockConfig{0, 0, 0}` to disable all shocks. Each occurrence and severity uses a [separate keyed draw](experiments.md#matched-random-events).
 
 Each month's events add to `monthlyExpenses.unexpected` before debt repayment and discretionary spending. Savings and then new borrowing cover shortfalls. The CSV column `unexpected_expenses` is already included in `total_consumption`.
 

@@ -18,7 +18,7 @@ struct Example {
     std::vector<Relationship> links;
     HouseholdConfig config;
     MonthlyFlows flows;
-    std::mt19937 rng{42};
+    KeyedRandom rng{42, 1};
 
     explicit Example(int n = 2) : people(n) {
         costs.housing.fill(1000);

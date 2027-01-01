@@ -17,6 +17,8 @@ The dashboard opens with two saved simulations of 10,000 people over ten years. 
 | Median household net worth | $15,488 | $132,935 |
 | Government debt | $0 | $517.6 million |
 
+The saved examples predate [keyed random draws](docs/experiments.md#matched-random-events). New runs with seed 42 will give different results.
+
 These figures describe one simulated population under the model's assumptions. They shouldn't be used as real-world forecasts. The first row assumes everyone in a home can pool income. The second counts transfers that actually occur under the [household support rules](docs/households.md).
 
 ## Explore the saved results
@@ -65,6 +67,8 @@ The opening household example uses separate saved files. See [Comparing scenario
 - [Configuration](src/config/) defines the assumptions. [Simulation systems](src/systems/) apply the monthly rules, and [statistics](src/statistics/) summarize the results for export.
 
 ## Tests
+
+See the [monthly accounting audit](docs/accounting.md) for balance checks and their limits.
 
 After building the project and installing the dashboard dependencies, run both suites from the repository root.
 

@@ -4,14 +4,14 @@
 #include "config/EmploymentConfig.hpp"
 #include <stdexcept>
 #include <cmath>
-#include <random>
+#include "simulation/KeyedRandom.hpp"
 #include <vector>
 
 class EmploymentSystem {
     public:
-        static void updateEmployment(Person& person, const EmploymentConfig& config, std::mt19937& rng);
+        static void updateEmployment(Person& person, const EmploymentConfig& config, const KeyedRandom& rng);
 
-        static void updateLaborForceParticipation(Person& person, const EmploymentConfig& config, std::mt19937& rng);
+        static void updateLaborForceParticipation(Person& person, const EmploymentConfig& config, const KeyedRandom& rng);
 
         static void updateRetirement(Person& person, const EmploymentConfig& config, double monthlyEssentials);
 

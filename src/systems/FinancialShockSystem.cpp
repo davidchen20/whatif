@@ -14,21 +14,21 @@ void FinancialShockConfig::validate() const {
 }
 
 void FinancialShockSystem::applyShocks(Person& person, const FinancialShockConfig& config,
-                                       std::mt19937& rng) {
+                                       const KeyedRandom& rng) {
     auto& unexpected = person.monthlyExpenses.unexpected;
     unexpected = 0;
     person.medicalShock = 0;
     if (person.age < 18) return;
 
-    std::normal_distribution<double> severity;
-    auto apply = [&](double probability, double median) {
-        if (median == 0 || !std::bernoulli_distribution(probability)(rng)) return;
-        unexpected += median * std::exp(config.costLogStdDev * severity(rng));
+    using Event = RandomEvent;
+    auto apply = [&](double probability, double median, Event occurs, Event severity) {
+        if (median == 0 || rng.uniform(person.id, occurs) >= probability) return;
+        unexpected += median * std::exp(config.costLogStdDev * rng.normal(person.id, severity));
     };
-    apply(config.monthlyMedicalProbability, config.medianMedicalCost);
+    apply(config.monthlyMedicalProbability, config.medianMedicalCost, Event::Medical, Event::MedicalCost);
     person.medicalShock = unexpected;
-    apply(config.monthlyRepairProbability, config.medianRepairCost);
-    apply(config.monthlyOtherProbability, config.medianOtherCost);
+    apply(config.monthlyRepairProbability, config.medianRepairCost, Event::Repair, Event::RepairCost);
+    apply(config.monthlyOtherProbability, config.medianOtherCost, Event::Other, Event::OtherCost);
     if (!std::isfinite(unexpected))
         throw std::range_error("Unexpected expenses outside representable range");
 }

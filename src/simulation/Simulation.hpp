@@ -12,7 +12,6 @@
 #include "statistics/Statistics.hpp"
 #include <filesystem>
 #include <vector>
-#include <random>
 
 class Simulation {
     private:
@@ -20,21 +19,16 @@ class Simulation {
         std::vector<Person> population;
         std::vector<Household> homes;
         std::vector<Relationship> links;
-        std::mt19937 supportRng;
         std::optional<HouseholdConfig> householdConfig;
         Government government;
         PolicyConfig policy;
         EmploymentConfig employment;
         EducationConfig education;
-        std::mt19937 educationRng;
         FinancialShockConfig shocks;
-        std::mt19937 shockRng;
         LivingCosts costs;
         MonthlyFlows flows;
         unsigned populationSeed = 0;
         int currentMonth = 0;
-
-        std::mt19937 rng;
 
     public:
         Simulation() = default;

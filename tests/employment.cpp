@@ -123,7 +123,7 @@ void testParticipation() {
     Person student;
     student.age = 15;
     student.isStudent = true;
-    std::mt19937 rng(42);
+    KeyedRandom rng{42, 1};
     EmploymentSystem::updateLaborForceParticipation(student, jobs, rng);
     check(student.employmentStatus == Status::OutsideLaborForce, "Underage job seeker");
     student.age = 16;
@@ -152,7 +152,7 @@ void testTransitions() {
     jobs.medianHourlyWage = 30;
     jobs.wageLogStdDev = 0.5;
     jobs.fullTimeHours = 36;
-    std::mt19937 rng(42);
+    KeyedRandom rng{42, 1};
     Person p;
     EmploymentSystem::hire(p, jobs, false, 1);
     p.employerId = 12;

@@ -1,4 +1,5 @@
 #include "Simulation.hpp"
+#include "KeyedRandom.hpp"
 #include "systems/HealthcareSystem.hpp"
 #include "systems/SocialSecuritySystem.hpp"
 #include "generators/HouseholdGenerator.hpp"
@@ -18,8 +19,6 @@ void Simulation::initializePopulation(int populationSize, unsigned int seed,
     shockConfig.validate();
     educationConfig.validate();
     education = educationConfig;
-    std::seed_seq educationSeed{seed, 4u};
-    educationRng.seed(educationSeed);
     for (double probability : {employmentConfig.monthlyStartSearchingProbability,
                                employmentConfig.monthlyStopSearchingProbability,
                                employmentConfig.monthlyQuitAndLeaveProbability,
@@ -31,10 +30,7 @@ void Simulation::initializePopulation(int populationSize, unsigned int seed,
     if (!std::isfinite(employmentConfig.retirementSavingsYears) || employmentConfig.retirementSavingsYears < 0)
         throw std::invalid_argument("Retirement savings years must be finite and nonnegative");
     shocks = shockConfig;
-    std::seed_seq shockSeed{seed, 5u};
-    shockRng.seed(shockSeed);
     employment = employmentConfig;
-    rng.seed(seed);
     if (households) {
         ScenarioConfig scenario;
         scenario.population = populationConfig;
@@ -44,8 +40,6 @@ void Simulation::initializePopulation(int populationSize, unsigned int seed,
         population = std::move(generated.people);
         homes = std::move(generated.households);
         links = std::move(generated.relationships);
-        std::seed_seq supportSeed{seed, 9u};
-        supportRng.seed(supportSeed);
     } else {
         population = PopulationGenerator::generate(populationSize, seed, populationConfig, employment);
         homes.clear();
@@ -66,6 +60,7 @@ void Simulation::updatePolicy(const PolicyConfig& policy) {
 void Simulation::step() {
     if (currentMonth == 0 && policy.payroll.enabled)
         SocialSecuritySystem::initialize(population, policy.payroll, employment, populationSeed);
+    const KeyedRandom rng(populationSeed, currentMonth + 1);
     FiscalSystem::beginMonth(government);
 
     flows = {};
@@ -84,10 +79,10 @@ void Simulation::step() {
     EmploymentSystem::assignIncomeBrackets(population);
     FiscalSystem::applyPolicies(population, links, government, policy, currentMonth % 12 + 1);
     for (Person& p : population) {
-        FinancialShockSystem::applyShocks(p, shocks, shockRng);
+        FinancialShockSystem::applyShocks(p, shocks, rng);
     }
     if (householdConfig)
-        HouseholdSystem::settleMonth(population, homes, links, *householdConfig, costs, education, flows, supportRng, policy.healthcare);
+        HouseholdSystem::settleMonth(population, homes, links, *householdConfig, costs, education, flows, rng, policy.healthcare);
     else
         for (auto& p : population) {
             prepareConsumption(p, costs, EducationSystem::tuition(p, education));
@@ -103,7 +98,7 @@ void Simulation::step() {
             p.yearsOfExperience += 1.0 / 12.0;
         }
 
-        EducationSystem::finishMonth(p, education, educationRng);
+        EducationSystem::finishMonth(p, education, rng);
         if ((currentMonth + 1) % 12 == 0) {
             ++p.age;
             if (p.age == 5) EducationSystem::initializeStudent(p);

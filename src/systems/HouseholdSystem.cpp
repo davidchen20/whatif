@@ -93,7 +93,7 @@ void transfer(Person& payer, Person& recipient, double amount, MonthlyFlows& flo
 }
 
 void supportMembers(std::vector<Person>& people, const std::vector<Relationship>& links,
-                    const FinancialSupportConfig& config, MonthlyFlows& flows, std::mt19937& rng) {
+                    const FinancialSupportConfig& config, MonthlyFlows& flows, const KeyedRandom& rng) {
     using O = SupportObligation;
     std::vector<int> guardians(people.size());
     std::vector<double> budget(people.size());
@@ -110,7 +110,7 @@ void supportMembers(std::vector<Person>& people, const std::vector<Relationship>
                 ++guardians[to.id];
             double limit = std::max(0., available(from));
             if (kind == O::Voluntary) {
-                if (!std::bernoulli_distribution(config.voluntarySupportProbability)(rng)) continue;
+                if (rng.uniform(from.id, RandomEvent::Support, to.id) >= config.voluntarySupportProbability) continue;
                 limit = std::min(limit, budget[from.id]);
             }
             double payment = std::min(limit, std::max(0., -available(to)));
@@ -171,7 +171,7 @@ void jointAccounts(Household& home, std::vector<Person>& people, const std::vect
 
 void HouseholdSystem::settleMonth(std::vector<Person>& people, std::vector<Household>& homes,
         const std::vector<Relationship>& relationships, const HouseholdConfig& config,
-        const LivingCosts& costs, const EducationConfig& education, MonthlyFlows& flows, std::mt19937& rng,
+        const LivingCosts& costs, const EducationConfig& education, MonthlyFlows& flows, const KeyedRandom& rng,
         const HealthcareConfig& healthcare) {
     for (double p : {config.finance.childCostFraction, config.finance.jointDepositFraction,
                      config.support.maxSupportFraction, config.support.voluntarySupportProbability})

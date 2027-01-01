@@ -11,7 +11,7 @@ void check(bool condition, const char* message) {
 void testSettlement() {
     FinancialShockConfig shocks{1, 1, 1};
     shocks.costLogStdDev = 0;
-    std::mt19937 rng(42);
+    KeyedRandom rng{42, 1};
     Person p;
     p.monthlyIncome.wages = 4000;
     p.monthlyExpenses.taxes = 1000;
