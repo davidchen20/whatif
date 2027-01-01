@@ -52,7 +52,7 @@ void FiscalSystem::applyPolicies(std::span<Person> people, std::span<const Relat
     policy.healthcare.validate();
     const bool flat = policy.tax.model == IncomeTaxModel::Flat;
     for (auto& p : people) {
-        if (!p.alive()) continue;
+        if (!p.resident()) continue;
         const double benefits = applyBenefits(p, government, policy);
         p.healthcareWageTax = p.monthlyIncome.wages * policy.healthcare.wageTaxRate;
         government.healthcareWageTax += p.healthcareWageTax;
@@ -97,7 +97,7 @@ void FiscalSystem::applyPolicies(std::span<Person> people, std::span<const Relat
         filed[i] = filed[j] = true;
     }
     for (size_t i = 0; i < people.size(); ++i)
-        if (people[i].alive() && !filed[i])
+        if (people[i].resident() && !filed[i])
             collect(people[i], government, TaxSystem::accruedTax(
                 people[i].yearToDateIncome, month, FilingStatus::Single, policy));
 }

@@ -137,6 +137,8 @@ void PartnershipConfig::validate() const {
 void ScenarioConfig::validate() const {
     if (households.partnerships.enabled() && !useHouseholds)
         throw std::invalid_argument("Partnership transitions require households");
+    if (migration.monthlyArrivals < 0) throw std::invalid_argument("Negative monthly arrivals");
+    probability("migration.monthlyEmigrationProbability", migration.monthlyEmigrationProbability);
     births.validate();
     if (births.enabled && !useHouseholds)
         throw std::invalid_argument("Births require households");

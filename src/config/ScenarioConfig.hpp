@@ -10,6 +10,11 @@
 #include "config/PopulationConfig.hpp"
 #include "systems/Consumption.hpp"
 
+struct MigrationConfig {
+    int monthlyArrivals = 0;
+    double monthlyEmigrationProbability = 0;
+};
+
 struct ScenarioConfig {
     PopulationConfig population;
     EmploymentConfig employment;
@@ -21,6 +26,7 @@ struct ScenarioConfig {
     bool useHouseholds = false;
     MortalityConfig mortality;
     BirthConfig births;
+    MigrationConfig migration;
     bool childcare = false;
     void validate() const;
 };

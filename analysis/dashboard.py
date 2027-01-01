@@ -169,6 +169,11 @@ def run_controls():
         student_multiplier = st.number_input("Enrolled student move-out multiplier", 0., 1., .5, .05)
         return_chance = st.number_input("Monthly return probability after three short months (%)",
                                         0., 100., 50., 1.) / 100
+    monthly_arrivals, emigration_probability = 0, 0.0
+    if st.toggle("Model migration", value=False):
+        monthly_arrivals = st.number_input("People arriving each month", min_value=0, value=0)
+        emigration_probability = st.number_input("Monthly departure probability per household or individual (%)",
+                                                0., 100., 0., .1) / 100
     birth_probability = DEFAULT_ANNUAL_BIRTH_PROBABILITY
     if births:
         birth_probability = st.number_input("Annual birth probability per eligible household (%)",
@@ -227,7 +232,8 @@ def run_controls():
                                              births=births, annual_birth_probability=birth_probability,
                                              childcare=childcare, independent_living=moves,
                                              move_out_probability=move_out, student_multiplier=student_multiplier,
-                                             return_probability=return_chance))
+                                             return_probability=return_chance, monthly_arrivals=monthly_arrivals,
+                                             emigration_probability=emigration_probability))
                     for j in range(2):
                         groups[j][name] = pd.concat([pair[j] for pair in runs], ignore_index=True)
             st.session_state.bundle = bundle.getvalue()

@@ -1,3 +1,4 @@
+#include <algorithm>
 #include "Simulation.hpp"
 #include "systems/PartnershipSystem.hpp"
 #include "KeyedRandom.hpp"
@@ -20,8 +21,17 @@ void Simulation::initializePopulation(int populationSize, unsigned int seed,
             const PopulationConfig& populationConfig, const EmploymentConfig& employmentConfig,
             const EducationConfig& educationConfig, const FinancialShockConfig& shockConfig,
             std::optional<HouseholdConfig> households, const MortalityConfig& mortalityConfig,
-            const BirthConfig& birthConfig, bool enableChildcare) {
+            const BirthConfig& birthConfig, bool enableChildcare, MigrationConfig migration) {
     if (enableChildcare && !households) throw std::invalid_argument("Childcare requires households");
+    arrivalProfile = {};
+    arrivalProfile.population = populationConfig;
+    arrivalProfile.employment = employmentConfig;
+    arrivalProfile.migration = migration;
+    arrivalProfile.useHouseholds = households.has_value();
+    if (households) arrivalProfile.households = *households;
+    arrivalProfile.validate();
+    if (households && migration.monthlyArrivals)
+        HouseholdGenerator::validateSize(migration.monthlyArrivals, arrivalProfile);
     birthConfig.validate();
     if (birthConfig.enabled && !households) throw std::invalid_argument("Births require households");
     mortalityConfig.validate();
@@ -69,11 +79,12 @@ void Simulation::step() {
     FiscalSystem::beginMonth(government);
 
     flows = {};
+    migrate(rng);
     flows.childcareEnabled = childcare;
     for (Person& p : population) {
-        if (!p.alive()) continue;
+        if (!p.resident()) continue;
         // Opening residents keep January birthdays. Later arrivals age on their anniversary.
-        const int elapsed = currentMonth + 1 - (p.birthMonth ? p.birthMonth : 1);
+        const int elapsed = currentMonth + 1 - std::max({1, p.birthMonth, p.arrivalMonth});
         if (elapsed > 0 && elapsed % 12 == 0) {
             ++p.age;
             if (p.age == 5) EducationSystem::initializeStudent(p);
@@ -89,7 +100,7 @@ void Simulation::step() {
         PartnershipSystem::settle(population, homes, links, nextHomeId, *householdConfig, rng, flows);
     government.unclaimedEstates = flows.unclaimedEstates;
     for (Person& p : population) {
-        if (!p.alive()) continue;
+        if (!p.resident()) continue;
         // Allow at most one employment transition per month.
         const auto previousStatus = p.employmentStatus;
         const double monthlyEssentials = costs.essentials(p.livingStandard).total();
@@ -104,13 +115,13 @@ void Simulation::step() {
     EmploymentSystem::assignIncomeBrackets(population);
     FiscalSystem::applyPolicies(population, links, government, policy, currentMonth % 12 + 1);
     for (Person& p : population) {
-        if (p.alive()) FinancialShockSystem::applyShocks(p, shocks, rng);
+        if (p.resident()) FinancialShockSystem::applyShocks(p, shocks, rng);
     }
     if (householdConfig)
         HouseholdSystem::settleMonth(population, homes, links, *householdConfig, costs, education, flows, rng, policy.healthcare);
     else
         for (auto& p : population) {
-            if (!p.alive()) continue;
+            if (!p.resident()) continue;
             prepareConsumption(p, costs, EducationSystem::tuition(p, education));
             HealthcareSystem::apply(p, policy.healthcare, flows);
             settlePreparedConsumption(p, flows);
@@ -121,7 +132,7 @@ void Simulation::step() {
 
     for (auto& p : population) {
 
-        if (!p.alive()) continue;
+        if (!p.resident()) continue;
         // Accumulate work experience
         if (p.isEmployed()) {
             p.yearsOfExperience += 1.0 / 12.0;
@@ -137,7 +148,11 @@ void Simulation::step() {
 
     currentMonth++;
 
-    history.push_back(collectStatistics());
+    const auto stats = collectStatistics();
+    if (flows.migrationEnabled && stats.population != flows.openingPopulation + flows.births +
+            flows.immigrants - flows.deaths - flows.emigrants)
+        throw std::logic_error("Monthly population did not reconcile");
+    history.push_back(stats);
 }
 
 void Simulation::run(int months) {
@@ -153,4 +168,73 @@ MonthlyStatistics Simulation::collectStatistics() const {
 
 void Simulation::exportCsv(const std::filesystem::path& filename) const {
     writeStatisticsCsv(filename, history);
+}
+
+void Simulation::migrate(const KeyedRandom& rng) {
+    const auto& config = arrivalProfile.migration;
+    if (!config.monthlyArrivals && !config.monthlyEmigrationProbability) return;
+    flows.migrationEnabled = true;
+    flows.openingPopulation = std::count_if(population.begin(), population.end(),
+                                            [](const Person& p) { return p.resident(); });
+    auto depart = [&](Person& p) {
+        flows.outgoingAssets += p.assets + p.savings;
+        flows.outgoingDebt += p.debt;
+        ++flows.emigrants;
+        p.monthlyIncome = {};
+        p.monthlyExpenses = {};
+        p.earnings.employeeTax = p.earnings.monthlyBenefit = 0;
+        p.publicHealthcare = p.outOfPocketHealthcare = p.healthcareWageTax = 0;
+        p.householdTransfer = p.netSupport = 0;
+        p.emigrationMonth = currentMonth + 1;
+    };
+    auto selected = [&](int id) {
+        return rng.uniform(id, RandomEvent::Emigrate) < config.monthlyEmigrationProbability;
+    };
+    if (householdConfig) {
+        std::erase_if(homes, [&](const Household& home) {
+            if (!selected(home.id)) return false;
+            for (int id : home.memberIds) depart(population.at(id));
+            flows.outgoingAssets += home.sharedSavings;
+            flows.outgoingDebt += home.sharedDebt;
+            return true;
+        });
+        std::erase_if(links, [&](const Relationship& link) {
+            return !population.at(link.personId).resident() || !population.at(link.relatedPersonId).resident();
+        });
+    } else {
+        for (auto& p : population)
+            if (p.resident() && selected(p.id)) depart(p);
+    }
+    if (!config.monthlyArrivals) return;
+    unsigned seed = static_cast<unsigned>(rng.uniform(0, RandomEvent::ArrivalSeed) * 4294967296.0);
+    HouseholdPopulation batch;
+    if (householdConfig) batch = HouseholdGenerator::generate(config.monthlyArrivals, seed, arrivalProfile);
+    else batch.people = PopulationGenerator::generate(config.monthlyArrivals, seed, arrivalProfile.population, employment);
+    const int offset = population.size();
+    for (auto& p : batch.people) {
+        p.id += offset;
+        for (int& parent : p.parentIds) parent += offset;
+        p.arrivalMonth = currentMonth + 1;
+        flows.incomingAssets += p.assets + p.savings;
+        flows.incomingDebt += p.debt;
+    }
+    if (policy.payroll.enabled) SocialSecuritySystem::initialize(batch.people, policy.payroll, employment, populationSeed);
+    flows.immigrants = batch.people.size();
+    population.insert(population.end(), batch.people.begin(), batch.people.end());
+    for (auto& home : batch.households) {
+        home.id = nextHomeId++;
+        for (int& id : home.memberIds) id += offset;
+        for (auto& bill : home.sharedExpenses) {
+            for (int& id : bill.participantIds) id += offset;
+            if (bill.providerId) *bill.providerId += offset;
+        }
+        flows.incomingAssets += home.sharedSavings;
+        flows.incomingDebt += home.sharedDebt;
+        homes.push_back(std::move(home));
+    }
+    for (auto link : batch.relationships) {
+        link.personId += offset;
+        link.relatedPersonId += offset;
+        links.push_back(link);
+    }
 }

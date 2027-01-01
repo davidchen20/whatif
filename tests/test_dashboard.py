@@ -38,6 +38,19 @@ class DashboardTests(unittest.TestCase):
         with self.assertRaisesRegex(RuntimeError, "annualProbability"):
             simulate(10, 1, 42, 0, DEFAULTS, households=True, births=True, annual_birth_probability=1.01)
 
+    def test_migration_reconciliation(self):
+        for households in (False, True):
+            rows, tracked = simulate(40, 4, 42, 0, DEFAULTS, households=households,
+                                     monthly_arrivals=12, emigration_probability=1)
+            self.assertEqual(rows.opening_population.tolist(), [40, 12, 12, 12])
+            self.assertTrue((rows.population == 12).all())
+            self.assertTrue((rows.emigrants == rows.opening_population).all())
+            self.assertTrue((rows.starting_cohort_residents == 0).all())
+            self.assertTrue((rows.deaths == 0).all())
+            self.assertTrue((rows.incoming_assets > 0).all())
+            self.assertTrue((rows.outgoing_assets > 0).all())
+            self.assertEqual(tracked.employment.tolist(), ["Emigrated"])
+
     def test_matched_runs(self):
         base, person = simulate(25, 6, 42, 2, DEFAULTS)
         ubi, tracked = simulate(25, 6, 42, 2, (20, 1000, 1000, 1, 25))
@@ -163,7 +176,7 @@ class DashboardTests(unittest.TestCase):
             self.assertEqual(len(manifests), 6)
             for path in manifests:
                 metadata = json.loads(path.read_text())
-                self.assertEqual(metadata["schema_version"], 9)
+                self.assertEqual(metadata["schema_version"], 10)
                 moves = metadata["scenarios"]["statistics"]["households"]["independentLiving"]
                 self.assertEqual(moves, dict(enabled=True, moveOutProbability=.12,
                                              studentMultiplier=.25, returnProbability=.75))

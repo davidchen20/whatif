@@ -35,7 +35,7 @@ MonthlyStatistics StatisticsSystem::collect(const std::vector<Person>& populatio
                                             const std::vector<Household>& homes) {
     MonthlyStatistics s;
     s.month = month;
-    s.population = std::count_if(population.begin(), population.end(), [](const auto& p) { return p.alive(); });
+    s.population = std::count_if(population.begin(), population.end(), [](const auto& p) { return p.resident(); });
     s.mortalityEnabled = flows.mortalityEnabled;
     s.childcareEnabled = flows.childcareEnabled;
     s.childcare = flows.childcare;
@@ -51,6 +51,14 @@ MonthlyStatistics StatisticsSystem::collect(const std::vector<Person>& populatio
     s.marriages = flows.marriages;
     s.departures = flows.departures;
     s.returnsHome = flows.returnsHome;
+    s.migrationEnabled = flows.migrationEnabled;
+    s.openingPopulation = flows.openingPopulation;
+    s.immigrants = flows.immigrants;
+    s.emigrants = flows.emigrants;
+    s.incomingAssets = flows.incomingAssets;
+    s.outgoingAssets = flows.outgoingAssets;
+    s.incomingDebt = flows.incomingDebt;
+    s.outgoingDebt = flows.outgoingDebt;
     s.birthsEnabled = flows.birthsEnabled;
     s.births = flows.births;
     s.newBorrowing = flows.loansIssued;
@@ -102,7 +110,11 @@ MonthlyStatistics StatisticsSystem::collect(const std::vector<Person>& populatio
     int afterSupport = 0;
     int borrowers = 0, negativeNetWorth = 0, shortfalls = 0;
     for (const Person& p : population) {
-        if (!p.alive()) continue;
+        if (!p.resident()) continue;
+        if (!p.birthMonth && !p.arrivalMonth) {
+            ++s.startingResidents;
+            s.startingResidentIncome += p.monthlyIncome.total();
+        }
         s.children += p.age < 18;
         s.livingNewbornCohort += p.birthMonth > 0;
         if (p.isEmployed()) ++s.employed;

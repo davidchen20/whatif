@@ -145,7 +145,7 @@ void supportMembers(std::vector<Person>& people, const std::vector<Relationship>
     }
     // A dependent's uncovered necessities are an adult liability.
     for (auto& child : people) {
-        if (!child.alive() || child.age >= 18 || available(child) >= 0 || guardians[child.id]) continue;
+        if (!child.resident() || child.age >= 18 || available(child) >= 0 || guardians[child.id]) continue;
         if (!child.publicCare) throw std::invalid_argument("Dependent has no supporting parent");
         const double grant = -available(child);
         child.monthlyIncome.governmentTransfers += grant;
@@ -257,12 +257,12 @@ void HouseholdSystem::settleMonth(std::vector<Person>& people, std::vector<House
         flows.housingCostsAvoided += individualHousing;
     }
     for (size_t i = 0; i < people.size(); ++i)
-        if (people[i].alive() != seen[i])
+        if (people[i].resident() != seen[i])
             throw std::invalid_argument("Missing household membership");
     supportMembers(people, relationships, config.support, flows, rng, config.independentLiving.enabled);
     if (config.independentLiving.enabled)
         IndependentLiving::settle(people, homes, relationships, config, flows, rng, standalone);
     for (auto& home : homes)
         jointAccounts(home, people, shared, config.finance.jointDepositFraction, flows);
-    for (auto& p : people) if (p.alive()) settlePreparedConsumption(p, flows);
+    for (auto& p : people) if (p.resident()) settlePreparedConsumption(p, flows);
 }

@@ -51,6 +51,8 @@ int main(int argc, char** argv) try {
     if (hasOption() && !(std::cin >> moves.enabled >> moves.moveOutProbability
                         >> moves.studentMultiplier >> moves.returnProbability))
         throw std::invalid_argument("Invalid independent living settings");
+    if (hasOption() && !(std::cin >> config.migration.monthlyArrivals >> config.migration.monthlyEmigrationProbability))
+        throw std::invalid_argument("Invalid migration settings");
     if (hasOption()) throw std::invalid_argument("Unexpected dashboard settings");
     Experiment experiment(population, seed, months, track);
     if (mortality) config.mortality = MortalityConfig::ssa2023();

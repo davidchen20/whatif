@@ -1,6 +1,12 @@
 #pragma once
 
 struct MonthlyStatistics {
+    int startingResidents = 0;
+    double startingResidentIncome = 0;
+    bool migrationEnabled = false;
+    int openingPopulation = 0, immigrants = 0, emigrants = 0;
+    double incomingAssets = 0, outgoingAssets = 0, incomingDebt = 0, outgoingDebt = 0;
+
     bool partnershipsEnabled = false;
     int cohabitations = 0, separations = 0, divorces = 0;
     bool marriagesEnabled = false;

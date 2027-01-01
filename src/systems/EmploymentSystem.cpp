@@ -95,6 +95,7 @@ void EmploymentSystem::assignIncomeBrackets(std::vector<Person>& population) {
     std::vector<std::pair<double, std::size_t>> ranked;
     ranked.reserve(population.size());
     for (std::size_t i = 0; i < population.size(); ++i) {
+        if (!population[i].resident()) continue;
         const double earnings = monthlyWages(population[i]);
         if (earnings > 0) ranked.emplace_back(earnings, i);
         else population[i].incomeBracket = IncomeBracket::LowIncome;

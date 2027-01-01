@@ -50,11 +50,12 @@ NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE(PartnershipConfig, matchingProbability, separ
 NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE(HouseholdConfig, composition, finance, support, independentLiving, monthlyMarriageProbability, partnerships)
 NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE(MortalityConfig, annualProbability)
 NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE(BirthConfig, enabled, annualProbability)
-NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE(ScenarioConfig, births, mortality, population, employment, education, shocks, policy,
+NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE(MigrationConfig, monthlyArrivals, monthlyEmigrationProbability)
+NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE(ScenarioConfig, migration, births, mortality, population, employment, education, shocks, policy,
     costs, households, useHouseholds, childcare)
 
 namespace {
-constexpr int schema = 9;
+constexpr int schema = 10;
 
 json buildInfo() {
     return {{"model_version", build_info::model}, {"git_commit", build_info::commit},
@@ -142,6 +143,9 @@ Experiment Experiment::loadBundle(const fs::path& directory) {
     if (version >= 1 && version <= 8) {
         for (auto& scenario : doc.at("scenarios"))
             scenario.at("households").emplace("partnerships", PartnershipConfig{});
+    }
+    if (version >= 1 && version <= 9) {
+        for (auto& scenario : doc.at("scenarios")) scenario.emplace("migration", MigrationConfig{});
     } else if (version != schema)
         throw std::invalid_argument("Unsupported experiment schema version");
     const auto& build = doc.at("build");

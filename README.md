@@ -124,3 +124,19 @@ After building the project and installing the dashboard dependencies, run both s
 (cd build && ctest --output-on-failure)
 .venv/bin/python -m unittest discover -s tests -p 'test_*.py'
 ```
+
+### Migration
+
+Use the dashboard's **Model migration** control or run
+`build/whatif --monthly-arrivals 12 --emigration-probability 0.001 --output migration-run`.
+Both controls default to zero. At the start of each month, each resident household
+(or person in individual mode) has the specified chance of leaving. The model then
+admits the requested number of people using the scenario's opening age, education,
+employment, family and financial distributions. These are synthetic assumptions.
+In household mode the configured household sizes must be able to fill the arrival count.
+
+Migration CSVs report opening and closing population, births, deaths, immigrants
+and emigrants. Incoming and outgoing assets include personal assets, savings and
+joint savings. Debt includes personal and joint liabilities. The starting-cohort
+columns count original residents still present and sum their monthly income.
+Population and total income cover all current residents. Traces end at emigration.

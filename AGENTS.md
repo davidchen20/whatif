@@ -12,6 +12,8 @@ implementation, integration, and verification.
   or checks when the underlying information hasn't changed.
 - Preserve the user's changes. Run relevant tests and report failures or checks
   you couldn't run.
+- Document work as you go in relevant Markdown files, keeping explanations,
+  decisions, and usage instructions accurate and useful for future contributors.
 - Make routine engineering decisions independently. Ask about meaningful product
   choices when the user's preferences are unclear.
 - Keep updates and final summaries concise. Focus on results, decisions, and blockers.

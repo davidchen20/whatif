@@ -13,6 +13,8 @@
 #include <filesystem>
 #include <vector>
 
+class KeyedRandom;
+
 class Simulation {
     private:
         std::vector<MonthlyStatistics> history;
@@ -26,6 +28,8 @@ class Simulation {
         EducationConfig education;
         FinancialShockConfig shocks;
         MortalityConfig mortality;
+        ScenarioConfig arrivalProfile;
+        void migrate(const KeyedRandom& rng);
         BirthConfig births;
         bool childcare = false;
         LivingCosts costs;
@@ -48,7 +52,7 @@ class Simulation {
             const EducationConfig& educationConfig = {}, const FinancialShockConfig& shockConfig = {},
             std::optional<HouseholdConfig> households = std::nullopt,
             const MortalityConfig& mortalityConfig = {}, const BirthConfig& birthConfig = {},
-            bool enableChildcare = false);
+            bool enableChildcare = false, MigrationConfig migration = {});
         void updatePolicy(const PolicyConfig& policy);
         void step();
         void run(int months);

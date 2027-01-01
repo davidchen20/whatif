@@ -70,7 +70,7 @@ void repairBills(Household& home, const std::vector<Person>& people) {
         bool weighted = false;
         for (size_t i = ids.size(); i-- > 0;) {
             const auto& p = people.at(ids[i]);
-            if (!p.alive()) {
+            if (!p.resident()) {
                 ids.erase(ids.begin() + i);
                 if (!bill.customWeights.empty()) bill.customWeights.erase(bill.customWeights.begin() + i);
             } else if (p.age >= 18) {
@@ -84,7 +84,7 @@ void repairBills(Household& home, const std::vector<Person>& people) {
         }
         const auto strategy = bill.contributionStrategy.value_or(home.defaultContributionStrategy);
         if (strategy == ContributionStrategy::SingleProvider &&
-            (!bill.providerId || !people.at(*bill.providerId).alive())) bill.providerId = payer;
+            (!bill.providerId || !people.at(*bill.providerId).resident())) bill.providerId = payer;
         if (strategy == ContributionStrategy::Custom && !weighted)
             bill.contributionStrategy = ContributionStrategy::Equal;
     }
@@ -100,7 +100,7 @@ void MortalitySystem::settle(std::vector<Person>& people, std::vector<Household>
     // Select everyone before distributing any estate. Same-month decedents cannot inherit.
     std::vector<int> deaths;
     for (auto& p : people) {
-        if (!p.alive()) continue;
+        if (!p.resident()) continue;
         double risk = config.monthlyProbability(p.age);
         // Births follow mortality, leaving eleven draws before the first birthday.
         if (p.birthMonth && p.age == 0 && risk < 1)
@@ -126,8 +126,8 @@ void MortalitySystem::settle(std::vector<Person>& people, std::vector<Household>
     for (const auto& link : links) {
         const auto& from = people.at(link.personId);
         const auto& to = people.at(link.relatedPersonId);
-        if (!to.alive()) continue;
-        if (from.alive()) {
+        if (!to.resident()) continue;
+        if (from.resident()) {
             if (from.age >= 18 && (link.type == R::Parent || link.type == R::Guardian) &&
                 link.supportObligation == SupportObligation::Mandatory) {
                 if (!familyPlacement || homeOf[from.id] == homeOf[to.id]) supported[to.id] = true;
@@ -147,21 +147,22 @@ void MortalitySystem::settle(std::vector<Person>& people, std::vector<Household>
         flows.estateAssetSales += p.assets;
         distribute(p.savings + p.assets, p.debt, heirs[id], people, flows);
         // Keep the permanent slot and death age without stale earnings or expenses.
-        const int age = p.age, birthMonth = p.birthMonth;
+        const int age = p.age, birthMonth = p.birthMonth, arrivalMonth = p.arrivalMonth;
         auto parents = std::move(p.parentIds);
         p = Person{};
         p.parentIds = std::move(parents);
         p.id = id;
         p.age = age;
         p.birthMonth = birthMonth;
+        p.arrivalMonth = arrivalMonth;
         p.deathMonth = month;
     }
     std::erase_if(links, [&](const auto& link) {
-        return !people.at(link.personId).alive() || !people.at(link.relatedPersonId).alive();
+        return !people.at(link.personId).resident() || !people.at(link.relatedPersonId).resident();
     });
     std::vector<std::pair<int,int>> placements;
     for (auto& h : homes) {
-        if (!std::erase_if(h.memberIds, [&](int id) { return !people.at(id).alive(); })) continue;
+        if (!std::erase_if(h.memberIds, [&](int id) { return !people.at(id).resident(); })) continue;
         const auto adult = std::find_if(h.memberIds.begin(), h.memberIds.end(),
                                         [&](int id) { return people[id].age >= 18; });
         if (adult == h.memberIds.end()) {

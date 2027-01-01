@@ -107,11 +107,11 @@ void IndependentLiving::applyMoves(std::vector<Person>& people, std::vector<Hous
         const auto move = std::exchange(p.residence.pending, Move::None);
         const auto funding = std::move(p.residence.fundingParents);
         p.residence.fundingParents.clear();
-        if (move == Move::None || !p.alive() || p.age < 18 || residents.tied[p.id]) continue;
+        if (move == Move::None || !p.resident() || p.age < 18 || residents.tied[p.id]) continue;
         auto& source = homes[residents.home[p.id]];
         if (move == Move::Leave) {
             if (residents.parentHome(p, true) < 0 ||
-                std::any_of(funding.begin(), funding.end(), [&](int id) { return !people[id].alive(); })) continue;
+                std::any_of(funding.begin(), funding.end(), [&](int id) { return !people[id].resident(); })) continue;
             HouseholdSystem::removeMember(source, p.id, people);
             residents.home[p.id] = static_cast<int>(homes.size());
             residents.updateType(source, people);
@@ -142,7 +142,7 @@ void IndependentLiving::settle(std::vector<Person>& people, const std::vector<Ho
     Residents residents(people, homes, links);
     std::vector<double> gap(n), capacity(n), requested(n), offered(n), received(n), priorPayments(n), priorSupport(n);
     for (auto& p : people) {
-        if (!p.alive()) continue;
+        if (!p.resident()) continue;
         auto& history = p.residence;
         history.takeHome[history.nextSample] = income(p);
         history.nextSample = (history.nextSample + 1) % 3;
@@ -181,7 +181,7 @@ void IndependentLiving::settle(std::vector<Person>& people, const std::vector<Ho
     const auto& rules = config.independentLiving;
     for (auto& p : people) {
         auto& h = p.residence;
-        if (!p.alive() || p.age < 18 || residents.tied[p.id]) continue;
+        if (!p.resident() || p.age < 18 || residents.tied[p.id]) continue;
         if (h.movedOut) {
             h.shortMonths = gap[p.id] > received[p.id] + 1e-8 ? std::min(3, h.shortMonths + 1) : 0;
             if (h.shortMonths == 3 && residents.parentHome(p, false) >= 0 &&

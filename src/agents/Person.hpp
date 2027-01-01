@@ -85,6 +85,8 @@ struct Person {
     int id = -1;
     std::vector<int> parentIds; // Known parents, retained after death or a change of household.
     int birthMonth = 0; // One-based for births during a run, zero for the opening cohort.
+    int arrivalMonth = 0, emigrationMonth = 0;
+    bool resident() const { return alive() && emigrationMonth == 0; }
     int deathMonth = 0;
     bool alive() const { return deathMonth == 0; }
     bool publicCare = false;

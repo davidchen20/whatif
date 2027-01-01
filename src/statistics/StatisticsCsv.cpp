@@ -32,9 +32,11 @@ void writeStatisticsCsv(const std::filesystem::path& filename,
     const bool childcare = !history.empty() && history.front().childcareEnabled;
     const bool births = !history.empty() && history.front().birthsEnabled;
     const bool mortality = !history.empty() && history.front().mortalityEnabled;
-    if (births || study) file << ",births";
+    const bool migration = !history.empty() && history.front().migrationEnabled;
+    if (migration) file << ",opening_population,immigrants,emigrants,incoming_assets,outgoing_assets,incoming_debt,outgoing_debt,starting_cohort_residents,starting_cohort_resident_income";
+    if (births || study || migration) file << ",births";
     if (births || study) file << ",children,living_newborn_cohort,new_borrowing";
-    if (births || study || mortality) file << ",deaths";
+    if (births || study || mortality || migration) file << ",deaths";
     if (mortality)
         file << ",estate_repayments,debt_written_off,inheritance,unclaimed_estates,estate_asset_sales,public_care";
     if (partnerships) file << ",cohabitations,separations,divorces";
@@ -69,10 +71,13 @@ void writeStatisticsCsv(const std::filesystem::path& filename,
              << ',' << row.outOfPocketHealthcare << ',' << row.healthcareWageTax
              << ',' << row.medicareRevenue + row.healthcareWageTax - row.healthcareExpenditure
              << ',' << row.healthcareExpenditure + row.outOfPocketHealthcare;
-        if (births || study) file << ',' << row.births;
+        if (migration) file << ',' << row.openingPopulation << ',' << row.immigrants << ',' << row.emigrants
+                            << ',' << row.incomingAssets << ',' << row.outgoingAssets << ',' << row.incomingDebt
+                            << ',' << row.outgoingDebt << ',' << row.startingResidents << ',' << row.startingResidentIncome;
+        if (births || study || migration) file << ',' << row.births;
         if (births || study)
             file << ',' << row.children << ',' << row.livingNewbornCohort << ',' << row.newBorrowing;
-        if (births || study || mortality) file << ',' << row.deaths;
+        if (births || study || mortality || migration) file << ',' << row.deaths;
         if (mortality)
             file << ',' << row.estateRepayments << ',' << row.debtWrittenOff
                  << ',' << row.inherited << ',' << row.unclaimedEstates << ',' << row.estateAssetSales

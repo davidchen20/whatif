@@ -22,9 +22,10 @@ void traceHeader(std::ostream& out, bool households) {
 void traceMonth(std::ostream& out, const Simulation& sim, int track, bool households) {
     constexpr const char* statuses[] = {"Employed", "Unemployed", "Self-employed", "Retired", "Outside labor force"};
     const auto& p = sim.people().at(track);
+    if (p.emigrationMonth && p.emigrationMonth < static_cast<int>(sim.monthlyHistory().size())) return;
     if (!p.alive() && p.deathMonth < static_cast<int>(sim.monthlyHistory().size())) return;
     const auto& e = p.monthlyExpenses;
-    out << sim.monthlyHistory().size() << ',' << p.age << ',' << (p.alive() ? statuses[static_cast<int>(p.employmentStatus)] : "Deceased")
+    out << sim.monthlyHistory().size() << ',' << p.age << ',' << (p.emigrationMonth ? "Emigrated" : p.alive() ? statuses[static_cast<int>(p.employmentStatus)] : "Deceased")
         << ',' << p.isStudent << ',' << p.monthlyIncome.total() << ',' << e.taxes
         << ',' << p.monthlyIncome.governmentTransfers << ',' << e.total() - e.taxes - e.debtPayments
         << ',' << e.unexpected << ',' << e.debtPayments << ',' << p.savings << ',' << p.debt
@@ -74,7 +75,7 @@ void Experiment::run(const Observer& observe) {
         sim.initializePopulation(populationSize, seed, config.population, config.employment,
                                  config.education, config.shocks,
                                  config.useHouseholds ? std::optional{config.households} : std::nullopt, config.mortality,
-                                 config.births, config.childcare);
+                                 config.births, config.childcare, config.migration);
         sim.updatePolicy(config.policy);
         std::ostringstream trace;
         if (trackedPerson) traceHeader(trace, config.useHouseholds);
