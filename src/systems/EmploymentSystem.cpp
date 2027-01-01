@@ -33,6 +33,25 @@ void EmploymentSystem::updateLaborForceParticipation(
     auto occurs = [&](RandomEvent event, double probability) {
         return probability > 0 && rng.uniform(person.id, event) < probability;
     };
+    const auto end = config.transitionsByAge.upper_bound(person.age);
+    if (end != config.transitionsByAge.begin()) {
+        const auto& rates = std::prev(end)->second;
+        if (person.employmentStatus == EmploymentStatus::OutsideLaborForce) {
+            const double u = rng.uniform(person.id, RandomEvent::LaborEntry);
+            if (u < rates.directHire) {
+                hire(person, config, occurs(RandomEvent::PartTime, config.partTimeProbability),
+                     rng.normal(person.id, RandomEvent::Wage));
+            } else if (u < rates.directHire + rates.startSearch) {
+                person.employmentStatus = EmploymentStatus::Unemployed;
+            }
+        } else if (person.isEmployed() || person.employmentStatus == EmploymentStatus::Unemployed) {
+            if (occurs(RandomEvent::Retirement, rates.retire))
+                leaveJob(person, EmploymentStatus::Retired);
+            else if (occurs(person.isEmployed() ? RandomEvent::Quit : RandomEvent::StopSearch, rates.leave))
+                leaveJob(person, EmploymentStatus::OutsideLaborForce);
+        }
+        return;
+    }
     switch (person.employmentStatus) {
         case EmploymentStatus::OutsideLaborForce:
             if (occurs(RandomEvent::StartSearch, config.monthlyStartSearchingProbability))

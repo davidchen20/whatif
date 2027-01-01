@@ -1,6 +1,7 @@
 #pragma once
 
 #include <array>
+#include <map>
 
 // Defines the characteristics of the population at intialization
 
@@ -43,5 +44,11 @@ struct PopulationConfig {
     double unsecuredDebtRate = 0.554;
     double medianUnsecuredDebt = 10000.0;
     double debtLogStdDev = 1.2;
+    // Optional inclusive lower age bounds. Earlier ages use the scalar rate.
+    std::map<int, double> participationByAge;
+    double participation(int age) const {
+        auto end = participationByAge.upper_bound(age);
+        return end == participationByAge.begin() ? initialLaborForceParticipation : std::prev(end)->second;
+    }
     void validate() const;
 };

@@ -3,11 +3,6 @@
 #include <numeric>
 
 namespace {
-double essentials(const Person& person) {
-    const auto& e = person.monthlyExpenses;
-    return e.housing + e.utilities + e.food + e.transportation + e.healthcare;
-}
-
 double ratio(double numerator, double denominator) {
     return denominator == 0 ? 0 : numerator / denominator;
 }
@@ -40,7 +35,15 @@ MonthlyStatistics StatisticsSystem::collect(const std::vector<Person>& populatio
                                             const std::vector<Household>& homes) {
     MonthlyStatistics s;
     s.month = month;
-    s.population = static_cast<int>(population.size());
+    s.population = std::count_if(population.begin(), population.end(), [](const auto& p) { return p.alive(); });
+    s.mortalityEnabled = flows.mortalityEnabled;
+    s.deaths = flows.deaths;
+    s.estateRepayments = flows.estateRepayments;
+    s.debtWrittenOff = flows.debtWrittenOff;
+    s.inherited = flows.inherited;
+    s.estateAssetSales = flows.estateAssetSales;
+    s.unclaimedEstates = flows.unclaimedEstates;
+    s.publicCare = flows.publicCare;
     std::vector<double> incomes, savings, debts, wealth, adultWealth;
     for (auto* values : {&incomes, &savings, &debts, &wealth, &adultWealth}) values->reserve(population.size());
     // Attribute joint balances to adults for comparable person-level distributions.
@@ -64,7 +67,7 @@ MonthlyStatistics StatisticsSystem::collect(const std::vector<Person>& populatio
                 const auto& p = population.at(id);
                 value += p.netWorth();
                 takeHome += p.monthlyIncome.total() - p.monthlyExpenses.taxes;
-                required += essentials(p);
+                required += p.monthlyExpenses.essentials();
             }
             homeWealth.push_back(value);
             if (takeHome < required) ++belowEssentials;
@@ -82,6 +85,7 @@ MonthlyStatistics StatisticsSystem::collect(const std::vector<Person>& populatio
     int afterSupport = 0;
     int borrowers = 0, negativeNetWorth = 0, shortfalls = 0;
     for (const Person& p : population) {
+        if (!p.alive()) continue;
         if (p.isEmployed()) ++s.employed;
         if (p.employmentStatus == EmploymentStatus::Unemployed) ++s.unemployed;
         if (p.employmentStatus == EmploymentStatus::Retired) ++s.retired;
@@ -105,8 +109,8 @@ MonthlyStatistics StatisticsSystem::collect(const std::vector<Person>& populatio
         const double disposable = income - expenses.taxes;
         if (p.age >= 18) {
             adultWealth.push_back(netWorth);
-            if (disposable < essentials(p)) ++shortfalls;
-            if (disposable + p.netSupport < essentials(p)) ++afterSupport;
+            if (disposable < p.monthlyExpenses.essentials()) ++shortfalls;
+            if (disposable + p.netSupport < p.monthlyExpenses.essentials()) ++afterSupport;
         }
         s.totalIncome += income;
         s.disposableIncome += disposable;

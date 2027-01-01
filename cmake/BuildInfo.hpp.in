@@ -1,0 +1,8 @@
+#pragma once
+namespace build_info {
+inline constexpr auto commit = "@commit@";
+inline constexpr auto sourceState = "@dirty@";
+inline constexpr auto model = "@model@";
+inline constexpr auto compiler = "@COMPILER@";
+inline constexpr auto platform = "@PLATFORM@";
+}

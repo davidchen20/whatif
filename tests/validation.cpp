@@ -26,6 +26,9 @@ void invalid(std::string_view field, auto change) {
 void settings() {
     constexpr double nan = std::numeric_limits<double>::quiet_NaN();
     constexpr double inf = std::numeric_limits<double>::infinity();
+    invalid("participationByAge", [](ScenarioConfig& c) { c.population.participationByAge[25] = 1.1; });
+    invalid("totalEntry", [](ScenarioConfig& c) { c.employment.transitionsByAge[16] = {.8, .3}; });
+    invalid("retire", [](ScenarioConfig& c) { c.employment.transitionsByAge[65].retire = nan; });
     invalid("ageWeights", [](ScenarioConfig& c) { c.population.ageWeights.fill(0); });
     invalid("educationWeights", [](ScenarioConfig& c) { c.population.educationWeights[0] = nan; });
     invalid("monthlyJobLossProbability", [](ScenarioConfig& c) { c.employment.monthlyJobLossProbability = 1.1; });

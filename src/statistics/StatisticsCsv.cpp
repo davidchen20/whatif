@@ -25,7 +25,11 @@ void writeStatisticsCsv(const std::filesystem::path& filename,
     file << ",income_tax_revenue,social_security_revenue,medicare_revenue,employer_payroll,"
             "social_security_expenditure,beneficiaries,social_security_balance,"
             "covered_people,public_healthcare,out_of_pocket_healthcare,healthcare_wage_tax,"
-            "healthcare_funding_balance,total_healthcare\n";
+            "healthcare_funding_balance,total_healthcare";
+    const bool mortality = !history.empty() && history.front().mortalityEnabled;
+    if (mortality)
+        file << ",deaths,estate_repayments,debt_written_off,inheritance,unclaimed_estates,estate_asset_sales,public_care";
+    file << '\n';
 
     for (const auto& row : history) {
         file << row.month << ',' << row.employed << ',' << row.unemployed
@@ -52,7 +56,12 @@ void writeStatisticsCsv(const std::filesystem::path& filename,
              << ',' << row.coveredPeople << ',' << row.healthcareExpenditure
              << ',' << row.outOfPocketHealthcare << ',' << row.healthcareWageTax
              << ',' << row.medicareRevenue + row.healthcareWageTax - row.healthcareExpenditure
-             << ',' << row.healthcareExpenditure + row.outOfPocketHealthcare << '\n';
+             << ',' << row.healthcareExpenditure + row.outOfPocketHealthcare;
+        if (mortality)
+            file << ',' << row.deaths << ',' << row.estateRepayments << ',' << row.debtWrittenOff
+                 << ',' << row.inherited << ',' << row.unclaimedEstates << ',' << row.estateAssetSales
+                 << ',' << row.publicCare;
+        file << '\n';
     }
     file.close();
 }

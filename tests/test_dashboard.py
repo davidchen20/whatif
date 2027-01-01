@@ -1,4 +1,9 @@
+import json
+import subprocess
 import unittest
+from io import BytesIO
+from tempfile import TemporaryDirectory
+from zipfile import ZipFile
 import sys
 from pathlib import Path
 
@@ -7,7 +12,7 @@ from streamlit.testing.v1 import AppTest
 
 ANALYSIS = Path(__file__).resolve().parents[1] / "analysis"
 sys.path.insert(0, str(ANALYSIS))
-from scenarios import interval, simulate, DEFAULTS
+from scenarios import interval, simulate, DEFAULTS, RUNNER
 
 
 class DashboardTests(unittest.TestCase):
@@ -29,6 +34,22 @@ class DashboardTests(unittest.TestCase):
         self.assertTrue(person.age.equals(tracked.age))
         self.assertTrue(base.equals(simulate(25, 6, 42, 2, DEFAULTS)[0]))
 
+    def test_mortality(self):
+        app = AppTest.from_file(str(ANALYSIS / "dashboard.py"), default_timeout=20).run()
+        app.radio[0].set_value("New experiment").run()
+        for control in app.number_input:
+            if control.label in ("People", "Months", "Seed pairs"):
+                control.set_value({"People": 300, "Months": 36, "Seed pairs": 1}[control.label])
+        next(t for t in app.toggle if t.label == "Model mortality").set_value(True)
+        app.button[0].click().run()
+        app.segmented_control[0].set_value("Mortality").run()
+        self.assertFalse(app.exception)
+        first, second = app.session_state["run"][0][0].values()
+        self.assertTrue(first.deaths.equals(second.deaths))
+        self.assertTrue((first.population + first.deaths.cumsum() == 300).all())
+        self.assertGreater(first.deaths.sum(), 0)
+        self.assertEqual(len(app.get("plotly_chart")), 8)
+
     def test_interval(self):
         frame = pd.DataFrame({"month": [1, 1, 1, 2], "value": [1, 2, 3, 7]})
         mean, margin = interval(frame, "value")
@@ -46,6 +67,34 @@ class DashboardTests(unittest.TestCase):
         self.assertFalse(app.exception)
         self.assertEqual(len(app.get("plotly_chart")), 4)
         self.assertEqual(app.session_state["run"][3], 3)
+        with ZipFile(BytesIO(app.session_state["bundle"])) as archive, TemporaryDirectory() as folder:
+            root = Path(folder)
+            archive.extractall(root / "original")
+            manifests = sorted((root / "original").glob("*/experiment.json"))
+            self.assertEqual(len(manifests), 6)
+            for path in manifests:
+                metadata = json.loads(path.read_text())
+                self.assertEqual(metadata["schema_version"], 4)
+                self.assertEqual(metadata["months"], 12)
+                self.assertEqual(metadata["population"], 100)
+                self.assertEqual(metadata["seed"], int(path.parent.name.split("-")[1]))
+                self.assertIn("git_commit", metadata["build"])
+                self.assertEqual(len(metadata["build"]["model_version"]), 64)
+                self.assertIn("tax", metadata["scenarios"]["statistics"]["policy"])
+            command = [RUNNER.with_name("whatif"), "--replay", root / "original"]
+            result = subprocess.run([*command, root / "replay"], capture_output=True, text=True)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertIn("12 CSVs matched", result.stdout)
+            original = manifests[0].parent
+            (original / "statistics.csv").write_text("changed")
+            result = subprocess.run([*command, root / "changed"], capture_output=True, text=True)
+            self.assertEqual(result.returncode, 2)
+            self.assertIn("CSV differs", result.stderr)
+            metadata["schema_version"] = 999
+            manifests[0].write_text(json.dumps(metadata))
+            result = subprocess.run([*command, root / "bad"], capture_output=True, text=True)
+            self.assertEqual(result.returncode, 1)
+            self.assertIn("Unsupported experiment schema", result.stderr)
 
     def test_wealth_indicators(self):
         app = AppTest.from_file(str(ANALYSIS / "dashboard.py"), default_timeout=20).run()

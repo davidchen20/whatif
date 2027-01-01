@@ -9,6 +9,13 @@ struct EducationEffects {
     double jobLoss = 1;
 };
 
+struct LaborTransitions {
+    double directHire = 0;
+    double startSearch = 0;
+    double leave = 0;  // Active to outside, conditional on not retiring.
+    double retire = 0;
+};
+
 struct EmploymentConfig {
     // Multipliers indexed by completed qualification. Missing levels are neutral.
     std::map<EducationLevel, EducationEffects> educationEffects;
@@ -37,5 +44,7 @@ struct EmploymentConfig {
     double partTimeProbability = 0.169;
     double fullTimeHours = 40.0;
     double partTimeHours = 20.0;
+    // Inclusive lower age bounds. Empty preserves the original transition rules.
+    std::map<int, LaborTransitions> transitionsByAge;
     void validate() const;
 };

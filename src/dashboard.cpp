@@ -1,11 +1,13 @@
 // Run one scenario in a private working directory supplied by the dashboard.
-#include "simulation/Simulation.hpp"
+#include "simulation/Experiment.hpp"
 #include <fstream>
-#include <iomanip>
 #include <iostream>
+#include <string_view>
 #include <limits>
 
-int main() try {
+int main(int argc, char** argv) try {
+    const bool bundle = argc == 2 && std::string_view(argv[1]) == "--bundle";
+    if (argc != 1 && !bundle) throw std::invalid_argument("Usage: whatif_dashboard [--bundle]");
     int population, months, track;
     long long seed;
     PolicyConfig policy;
@@ -36,37 +38,27 @@ int main() try {
             throw std::invalid_argument("Invalid healthcare settings");
         care.model = static_cast<HealthcareModel>(coverage);
     }
+    bool mortality = false;
+    if (hasOption() && !(std::cin >> mortality)) throw std::invalid_argument("Invalid mortality setting");
     if (hasOption()) throw std::invalid_argument("Unexpected dashboard settings");
-    Simulation sim;
-    sim.updatePolicy(policy);
-    sim.initializePopulation(population, seed, {}, jobs, {}, {},
-                             households ? std::optional{HouseholdConfig{}} : std::nullopt);
-    std::ofstream out;
-    out.exceptions(std::ios::badbit | std::ios::failbit);
-    out.open("person.csv");
-    out << std::setprecision(15)
-        << "month,age,employment,student,income,taxes,transfers,spending,unexpected_expenses,"
-           "debt_payments,savings,debt,net_worth,employee_payroll_tax,social_security_benefit,"
-           "public_healthcare,out_of_pocket_healthcare,healthcare_wage_tax";
-    if (households) out << ",net_support,housing_contribution,net_joint_transfer";
-    out << '\n';
-    constexpr const char* statuses[] = {"Employed", "Unemployed", "Self-employed", "Retired", "Outside labor force"};
-    for (int i = 0; i < months; ++i) {
-        sim.step();
-        const auto& p = sim.people().at(track);
-        const auto& e = p.monthlyExpenses;
-        out << i + 1 << ',' << p.age << ',' << statuses[static_cast<int>(p.employmentStatus)]
-            << ',' << p.isStudent << ',' << p.monthlyIncome.total() << ',' << e.taxes
-            << ',' << p.monthlyIncome.governmentTransfers << ',' << e.total() - e.taxes - e.debtPayments
-            << ',' << e.unexpected << ',' << e.debtPayments << ',' << p.savings << ',' << p.debt
-            << ',' << p.netWorth() << ',' << p.earnings.employeeTax << ',' << p.earnings.monthlyBenefit
-            << ',' << p.publicHealthcare << ',' << p.outOfPocketHealthcare << ',' << p.healthcareWageTax;
-        if (households)
-            out << ',' << p.netSupport << ',' << e.housing << ',' << p.householdTransfer - p.netSupport;
-        out << '\n';
+    Experiment experiment(population, seed, months, track);
+    ScenarioConfig config;
+    if (mortality) config.mortality = MortalityConfig::ssa2023();
+    config.policy = policy;
+    config.employment = jobs;
+    config.useHouseholds = households;
+    experiment.addScenario("statistics", config);
+    experiment.run();
+    if (bundle) {
+        experiment.exportBundle("bundle");
+    } else {
+        experiment.exportResults();
+        std::ofstream person;
+        person.exceptions(std::ios::badbit | std::ios::failbit);
+        person.open("person.csv");
+        person << experiment.personCsv("statistics");
+        person.close();
     }
-    out.close();
-    sim.exportCsv();
 } catch (const std::exception& error) {
     std::cerr << error.what() << '\n';
     return 1;

@@ -21,6 +21,12 @@ The saved examples predate [keyed random draws](docs/experiments.md#matched-rand
 
 These figures describe one simulated population under the model's assumptions. They shouldn't be used as real-world forecasts. The first row assumes everyone in a home can pool income. The second counts transfers that actually occur under the [household support rules](docs/households.md).
 
+## Why are so many adults below essentials?
+
+The [age-dependent employment study](docs/lifecycle.md) compares direct hiring, job search and retirement across age groups with and without Social Security.
+
+The [corrected baseline study](docs/baseline.md) checks labor participation, retirement income and credit exposure. In the earlier [five-seed household study](docs/affordability.md), adults outside the labor force accounted for 83% of individual shortfalls before support at month 120. The study tracks how long gaps last, when people borrow and how outcomes change with wages and housing costs.
+
 ## Explore the saved results
 
 You can open the included comparisons with Python alone. Run these commands from the repository root in a POSIX shell. Python 3.12 was used for testing.
@@ -45,13 +51,32 @@ cmake --build build --parallel
 1. Select **New experiment** in the dashboard. Choose a population, time horizon, and starting seed.
 2. Change one policy at a time. For example, set monthly UBI to zero and choose **US federal 2026 in alternative** to compare progressive income tax with the default flat tax.
 3. Choose a person ID before running to follow that person in both scenarios. Compare IDs within the same seed because each seed generates a different population.
-4. Download the CSVs before starting another comparison or closing the session. Live experiments use temporary files.
+4. Open **Monthly data & downloads** and choose **Download complete experiment** to save both scenarios, every seed and the tracked histories. Unzip it before replay. Individual CSV downloads are still available.
 
 With multiple seeds, the charts show monthly averages. Shaded bands show 95% confidence intervals for each scenario's mean. They don't measure uncertainty in the difference between policies.
 
+### Model mortality
+
+In **New experiment**, turn on **Model mortality** for both scenarios. The
+**Mortality** view tracks survivors and estates. Use
+`./build/whatif --mortality` to compare fixed membership with mortality.
+[Death timing and inheritance rules](docs/mortality.md) explain the assumptions.
+Births are excluded.
+
+### Save and replay a comparison
+
+Use fresh directory names for both commands. These commands leave the saved dashboard examples untouched.
+
+```sh
+./build/whatif --healthcare --output results/experiments/health
+./build/whatif --replay results/experiments/health results/experiments/health-check
+```
+
+Replay compares the new CSVs byte for byte with the originals. You can also pass an extracted dashboard ZIP directory to `--replay`. See [experiment bundles](docs/experiments.md#experiment-bundles) for the file format and limits.
+
 ### Command line
 
-Both commands use seed 42 and 10,000 people. Run them from the repository root. **Each command overwrites its corresponding CSVs in `results/`.**
+Both commands use seed 42 and 10,000 people. Run them from the repository root. **Each command overwrites its corresponding CSVs in `results/`** and saves a separate bundle under `results/experiments/`. Use `--output DIR` to write only a new bundle.
 
 | Command | Comparison | Output files |
 | --- | --- | --- |
@@ -74,5 +99,5 @@ After building the project and installing the dashboard dependencies, run both s
 
 ```sh
 (cd build && ctest --output-on-failure)
-.venv/bin/python -m unittest discover -s tests -p test_dashboard.py
+.venv/bin/python -m unittest discover -s tests -p 'test_*.py'
 ```

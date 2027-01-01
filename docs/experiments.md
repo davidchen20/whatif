@@ -64,13 +64,59 @@ Use `experiment.results("ubi")` to read monthly summaries directly. Adding a sce
 
 For one simulation, `sim.exportCsv("custom.csv")` writes a chosen filename. Its parent directory must exist. Calling `sim.exportCsv()` still writes `statistics.csv`.
 
+## Experiment bundles
+
+After `experiment.run()`, use `experiment.exportBundle("results/experiments/trial")`
+to save a new directory. The existing `exportResults` method remains CSV-only.
+Supply a fourth constructor argument to track one person, for example
+`Experiment experiment(10000, 42, 120, 7)`. Every scenario uses the same seed.
+
+```text
+trial/
+  experiment.json
+  baseline.csv
+  ubi.csv
+  people/          (only when tracking a person)
+    baseline.csv
+    ubi.csv
+```
+
+Schema 4 records the annual mortality schedule. Earlier bundles load with mortality disabled. Schema 3 adds optional monthly labor transitions by age. Older bundles load with an empty transition table. Schema 2 added optional age-specific starting participation rates. Schema 1 bundles load with an empty age table. The corrected age timing can change year-end results when replaying older bundles. The manifest stores the population, seed, month count, optional tracked ID, all
+scenario settings including defaults, UTC start time and elapsed simulation
+seconds. C++ field names are JSON keys. Enums use their numeric values.
+Maps with numeric or enum keys use ordered arrays of key/value pairs. The
+manifest is written last. Replay requires the full schema and validates each
+loaded scenario. Serialization uses [nlohmann/json 3.12.0](../third_party/nlohmann/LICENSE.MIT),
+included with the source for offline builds.
+
+The build record contains the compiler, platform, random generator, Git
+commit and model source state. Git fields can be `unknown` outside a checkout.
+The model version is a SHA-256 fingerprint of the relative paths and contents
+of the C++ files under `src/`. A modified working tree may differ from the
+recorded commit. Keep the original source and build environment for exact
+reproduction. The bundle does not contain the executable or uncommitted code.
+
+```sh
+./build/whatif --replay results/experiments/trial results/experiments/check
+```
+
+Replay runs the **current executable** and warns if its model version, compiler,
+platform or generator differs. It never checks out code. CSV comparisons
+exclude the manifest because timing and build metadata can change. Exit code
+0 means every regenerated CSV matched, 2 means a CSV differed or was missing,
+and 1 indicates a run or input error. Omit the destination for an automatically
+named directory in `results/experiments/`. Existing destinations are refused.
+
+For C++ replay, call `auto copy = Experiment::loadBundle(path);`, then
+`copy.run();` and `copy.exportBundle(newPath);`. The CLI performs the byte comparison.
+
 ## Browser dashboard
 
 From the repository root, build the dedicated dashboard runner and install the Python dependencies once.
 
 ```sh
 cmake -S . -B build
-cmake --build build --target whatif_dashboard
+cmake --build build --target whatif_dashboard whatif
 .venv/bin/python -m pip install -r analysis/requirements.txt
 ```
 
@@ -86,7 +132,14 @@ Open http://127.0.0.1:8501. **Saved results** reads monthly exports in `results/
 
 Seed pairs start at the requested seed and increment by one. Each scenario line is a monthly mean across runs. Shaded bands are pointwise 95% Student t intervals for each scenario's mean, not intervals for the policy difference or the range of individual outcomes. Very small seed counts yield unstable estimates. The model's synthetic assumptions also affect results.
 
-Runs use temporary files. Download the monthly data before closing the session or launching a new comparison. Downloads include all seeds for aggregate views and the selected seed for person histories. Saved CSVs stay unchanged.
+Runs use temporary files. Under **Monthly data & downloads**, choose
+**Download complete experiment** before starting another comparison. The ZIP
+contains one folder per scenario and seed, such as `Baseline-42` and
+`Alternative-42`. Each contains `experiment.json`, `statistics.csv` and
+`people/statistics.csv`. Extract it and pass the parent directory to
+`--replay` to run every immediate subdirectory containing a manifest, or pass
+one subdirectory to check a single run. Individual CSV downloads include all
+seeds for aggregate views and the selected seed for person histories.
 
 Run dashboard checks with `.venv/bin/python -m unittest discover -s tests -p test_dashboard.py` after building the runner.
 

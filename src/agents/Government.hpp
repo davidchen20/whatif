@@ -1,6 +1,7 @@
 #pragma once
 
 struct Government {
+    double unclaimedEstates = 0, publicCare = 0;
     double treasury = 0.0;
     double debt = 0.0;
 
@@ -24,10 +25,10 @@ struct Government {
     }
 
     double totalExpenditure() const {
-        return unemploymentExpenditure + ubiExpenditure + socialSecurityExpenditure + healthcareExpenditure;
+        return publicCare + unemploymentExpenditure + ubiExpenditure + socialSecurityExpenditure + healthcareExpenditure;
     }
 
     double budgetBalance() const {
-        return totalRevenue() - totalExpenditure();
+        return totalRevenue() + unclaimedEstates - totalExpenditure();
     }
 };

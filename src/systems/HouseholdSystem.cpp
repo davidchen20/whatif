@@ -105,8 +105,9 @@ void supportMembers(std::vector<Person>& people, const std::vector<Relationship>
             auto& from = people.at(r.personId);
             auto& to = people.at(r.relatedPersonId);
             if (from.age < 18 || from.id == to.id) continue;
+            if (r.type == RelationshipType::Guardian && to.age >= 18) continue;
             if (r.type == RelationshipType::Parent && to.age >= config.dependentAgeLimit) continue;
-            if (kind == O::Mandatory && r.type == RelationshipType::Parent && to.age < 18)
+            if (kind == O::Mandatory && (r.type == RelationshipType::Parent || r.type == RelationshipType::Guardian) && to.age < 18)
                 ++guardians[to.id];
             double limit = std::max(0., available(from));
             if (kind == O::Voluntary) {
@@ -119,11 +120,15 @@ void supportMembers(std::vector<Person>& people, const std::vector<Relationship>
         }
     }
     // A dependent's uncovered necessities are an adult liability.
-    for (auto& child : people)
-        if (child.age < 18 && available(child) < 0 && !guardians[child.id])
-            throw std::invalid_argument("Dependent has no supporting parent");
+    for (auto& child : people) {
+        if (!child.alive() || child.age >= 18 || available(child) >= 0 || guardians[child.id]) continue;
+        if (!child.publicCare) throw std::invalid_argument("Dependent has no supporting parent");
+        const double grant = -available(child);
+        child.monthlyIncome.governmentTransfers += grant;
+        flows.publicCare += grant;
+    }
     for (const auto& r : links) {
-        if (r.supportObligation != O::Mandatory || r.type != RelationshipType::Parent) continue;
+        if (r.supportObligation != O::Mandatory || (r.type != RelationshipType::Parent && r.type != RelationshipType::Guardian)) continue;
         auto& child = people.at(r.relatedPersonId);
         auto& parent = people.at(r.personId);
         if (child.age < 18 && parent.age >= 18 && available(child) < 0)
@@ -200,10 +205,11 @@ void HouseholdSystem::settleMonth(std::vector<Person>& people, std::vector<House
         for (int id : home.memberIds) individualHousing -= people[id].monthlyExpenses.housing;
         flows.housingCostsAvoided += individualHousing;
     }
-    if (std::find(seen.begin(), seen.end(), false) != seen.end())
-        throw std::invalid_argument("Missing household membership");
+    for (size_t i = 0; i < people.size(); ++i)
+        if (people[i].alive() != seen[i])
+            throw std::invalid_argument("Missing household membership");
     supportMembers(people, relationships, config.support, flows, rng);
     for (auto& home : homes)
         jointAccounts(home, people, shared, config.finance.jointDepositFraction, flows);
-    for (auto& p : people) settlePreparedConsumption(p, flows);
+    for (auto& p : people) if (p.alive()) settlePreparedConsumption(p, flows);
 }

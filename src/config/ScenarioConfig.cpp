@@ -30,6 +30,10 @@ void PopulationConfig::validate() const {
     weights("population.ageWeights", ageWeights);
     weights("population.educationWeights", educationWeights);
     probability("population.initialLaborForceParticipation", initialLaborForceParticipation);
+    for (auto [age, rate] : participationByAge) {
+        if (age < 16) throw std::invalid_argument("participationByAge starts at age 16 or later");
+        probability("population.participationByAge", rate);
+    }
     probability("population.initialUnemploymentRate", initialUnemploymentRate);
     probability("population.financialAccountOwnershipRate", financialAccountOwnershipRate);
     probability("population.unsecuredDebtRate", unsecuredDebtRate);
@@ -51,6 +55,14 @@ void EmploymentConfig::validate() const {
     amount("employment.wageLogStdDev", wageLogStdDev);
     if (!(0 < partTimeHours && partTimeHours <= fullTimeHours && fullTimeHours <= 168))
         throw std::invalid_argument("employment requires 0 < partTimeHours <= fullTimeHours <= 168");
+    for (const auto& [age, rates] : transitionsByAge) {
+        if (age < 16) throw std::invalid_argument("transitionsByAge starts at age 16 or later");
+        probability("transitionsByAge.directHire", rates.directHire);
+        probability("transitionsByAge.startSearch", rates.startSearch);
+        probability("transitionsByAge.totalEntry", rates.directHire + rates.startSearch);
+        probability("transitionsByAge.leave", rates.leave);
+        probability("transitionsByAge.retire", rates.retire);
+    }
     for (const auto& [level, effects] : educationEffects) {
         if (level < EducationLevel::None || level > EducationLevel::Professional)
             throw std::invalid_argument("Unknown employment.educationEffects level");
@@ -107,6 +119,7 @@ void PolicyConfig::validate() const {
 }
 
 void ScenarioConfig::validate() const {
+    mortality.validate();
     population.validate();
     employment.validate();
     education.validate();

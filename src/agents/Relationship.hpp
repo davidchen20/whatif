@@ -8,7 +8,8 @@ enum class RelationshipType {
     Sibling,
     ExtendedFamily,
     Roommate,
-    Other
+    Other,
+    Guardian
 };
 
 enum class SupportObligation {

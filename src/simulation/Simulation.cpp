@@ -1,5 +1,6 @@
 #include "Simulation.hpp"
 #include "KeyedRandom.hpp"
+#include "systems/MortalitySystem.hpp"
 #include "systems/HealthcareSystem.hpp"
 #include "systems/SocialSecuritySystem.hpp"
 #include "generators/HouseholdGenerator.hpp"
@@ -15,7 +16,8 @@
 void Simulation::initializePopulation(int populationSize, unsigned int seed,
             const PopulationConfig& populationConfig, const EmploymentConfig& employmentConfig,
             const EducationConfig& educationConfig, const FinancialShockConfig& shockConfig,
-            std::optional<HouseholdConfig> households) {
+            std::optional<HouseholdConfig> households, const MortalityConfig& mortalityConfig) {
+    mortalityConfig.validate();
     shockConfig.validate();
     educationConfig.validate();
     if (households) {
@@ -32,6 +34,7 @@ void Simulation::initializePopulation(int populationSize, unsigned int seed,
         homes.clear();
         links.clear();
     }
+    mortality = mortalityConfig;
     education = educationConfig;
     shocks = shockConfig;
     employment = employmentConfig;
@@ -56,6 +59,17 @@ void Simulation::step() {
 
     flows = {};
     for (Person& p : population) {
+        if (!p.alive()) continue;
+        // Keep the settled age visible until the next year's first step.
+        if (currentMonth > 0 && currentMonth % 12 == 0) {
+            ++p.age;
+            if (p.age == 5) EducationSystem::initializeStudent(p);
+        }
+    }
+    MortalitySystem::settle(population, homes, links, mortality, rng, currentMonth + 1, flows);
+    government.unclaimedEstates = flows.unclaimedEstates;
+    for (Person& p : population) {
+        if (!p.alive()) continue;
         // Allow at most one employment transition per month.
         const auto previousStatus = p.employmentStatus;
         const double monthlyEssentials = costs.essentials(p.livingStandard).total();
@@ -70,30 +84,29 @@ void Simulation::step() {
     EmploymentSystem::assignIncomeBrackets(population);
     FiscalSystem::applyPolicies(population, links, government, policy, currentMonth % 12 + 1);
     for (Person& p : population) {
-        FinancialShockSystem::applyShocks(p, shocks, rng);
+        if (p.alive()) FinancialShockSystem::applyShocks(p, shocks, rng);
     }
     if (householdConfig)
         HouseholdSystem::settleMonth(population, homes, links, *householdConfig, costs, education, flows, rng, policy.healthcare);
     else
         for (auto& p : population) {
+            if (!p.alive()) continue;
             prepareConsumption(p, costs, EducationSystem::tuition(p, education));
             HealthcareSystem::apply(p, policy.healthcare, flows);
             settlePreparedConsumption(p, flows);
         }
+    government.publicCare = flows.publicCare;
     government.healthcareExpenditure = flows.publicHealthcare;
 
     for (auto& p : population) {
 
+        if (!p.alive()) continue;
         // Accumulate work experience
         if (p.isEmployed()) {
             p.yearsOfExperience += 1.0 / 12.0;
         }
 
         EducationSystem::finishMonth(p, education, rng);
-        if ((currentMonth + 1) % 12 == 0) {
-            ++p.age;
-            if (p.age == 5) EducationSystem::initializeStudent(p);
-        }
     }
 
     const double previousDebt = government.debt;

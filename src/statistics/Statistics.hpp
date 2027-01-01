@@ -1,6 +1,10 @@
 #pragma once
 
 struct MonthlyStatistics {
+    bool mortalityEnabled = false;
+    int deaths = 0;
+    double estateRepayments = 0, debtWrittenOff = 0, inherited = 0;
+    double unclaimedEstates = 0, estateAssetSales = 0, publicCare = 0;
     int month = 0;
 
     int employed = 0;

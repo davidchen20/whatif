@@ -35,3 +35,6 @@ __pycache__/
 !/results/household_ubi.csv
 !/results/medicare.csv
 !/results/universal_healthcare.csv
+
+# Reproducible experiment bundles
+/results/experiments/

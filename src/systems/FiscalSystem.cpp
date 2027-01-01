@@ -6,6 +6,7 @@
 #include <vector>
 
 void FiscalSystem::beginMonth(Government& government) {
+    government.unclaimedEstates = government.publicCare = 0;
     government.incomeTaxRevenue = 0.0;
     government.socialSecurityRevenue = government.medicareRevenue = government.employerPayroll = 0;
     government.socialSecurityExpenditure = 0;
@@ -50,6 +51,7 @@ void FiscalSystem::applyPolicies(std::span<Person> people, std::span<const Relat
     policy.healthcare.validate();
     const bool flat = policy.tax.model == IncomeTaxModel::Flat;
     for (auto& p : people) {
+        if (!p.alive()) continue;
         const double benefits = applyBenefits(p, government, policy);
         p.healthcareWageTax = p.monthlyIncome.wages * policy.healthcare.wageTaxRate;
         government.healthcareWageTax += p.healthcareWageTax;
@@ -94,7 +96,7 @@ void FiscalSystem::applyPolicies(std::span<Person> people, std::span<const Relat
         filed[i] = filed[j] = true;
     }
     for (size_t i = 0; i < people.size(); ++i)
-        if (!filed[i])
+        if (people[i].alive() && !filed[i])
             collect(people[i], government, TaxSystem::accruedTax(
                 people[i].yearToDateIncome, month, FilingStatus::Single, policy));
 }

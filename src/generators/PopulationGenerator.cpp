@@ -77,7 +77,7 @@ std::vector<Person> PopulationGenerator::generateProfiles(int size, unsigned see
         EducationSystem::initializeStudent(p);
 
         // Draw for everyone so employment changes do not shift later agents' draws.
-        const bool participates = real_dist(jobs) < populationConfig.initialLaborForceParticipation;
+        const bool participates = real_dist(jobs) < populationConfig.participation(p.age);
         const bool unemployed = real_dist(jobs) < populationConfig.initialUnemploymentRate;
         const bool partTime = real_dist(jobs) < employmentConfig.partTimeProbability;
         double shock = wageShock(jobs);

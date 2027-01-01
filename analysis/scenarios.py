@@ -11,17 +11,21 @@ DEFAULTS = (20, 0, 1000, 1, 25)
 
 
 def simulate(population, months, seed, person, settings, households=False, progressive=False, payroll=False,
-             healthcare=(0, 65, 0., 0.)):
+             healthcare=(0, 65, 0., 0.), archive=None, label="run", mortality=False):
     tax, ubi, benefit, loss, retirement = settings
-    params = (population, months, seed, person, tax / 100, ubi, benefit, loss / 100, retirement, int(households), int(progressive), int(payroll), *healthcare)
+    params = (population, months, seed, person, tax / 100, ubi, benefit, loss / 100, retirement, int(households), int(progressive), int(payroll), *healthcare, int(mortality))
     with TemporaryDirectory() as folder:
-        result = subprocess.run([RUNNER], input=" ".join(map(str, params)), text=True,
+        result = subprocess.run([RUNNER, "--bundle"], input=" ".join(map(str, params)), text=True,
                                 cwd=folder, capture_output=True, timeout=180)
         if result.returncode:
             raise RuntimeError(result.stderr or "Simulation failed")
+        bundle = Path(folder) / "bundle"
+        if archive is not None:
+            for name in ("experiment.json", "statistics.csv", "people/statistics.csv"):
+                archive.write(bundle / name, f"{label}-{seed}/{name}")
         frames = []
-        for name in ("statistics", "person"):
-            frame = pd.read_csv(Path(folder) / f"{name}.csv")
+        for name in ("statistics.csv", "people/statistics.csv"):
+            frame = pd.read_csv(bundle / name)
             frame["seed"] = seed
             frames.append(frame)
         return frames

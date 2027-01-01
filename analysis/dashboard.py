@@ -1,4 +1,6 @@
 import subprocess
+from io import BytesIO
+from zipfile import ZIP_DEFLATED, ZipFile
 
 import pandas as pd
 import plotly.graph_objects as go
@@ -19,7 +21,7 @@ COLORS = ["#087e79", "#c75a29"]
 RATES = {"household_essentials_shortfall_rate", "adult_shortfall_after_support_rate",
          "share_negative_net_worth", "adult_essentials_shortfall_rate",
          "unemployment_rate", "labor_force_participation_rate", "savings_rate", "share_in_debt"}
-COUNTS = {"covered_people", "beneficiaries", "households", "mean_household_size", "population", "employed", "unemployed", "outside_labor_force", "retired", "students", "age"}
+COUNTS = {"deaths", "covered_people", "beneficiaries", "households", "mean_household_size", "population", "employed", "unemployed", "outside_labor_force", "retired", "students", "age"}
 VIEWS = {
     "Overview": ["median_net_worth", "unemployment_rate", "gini_coefficient", "government_debt"],
     "Households": ["household_essentials_shortfall_rate", "median_household_net_worth",
@@ -36,6 +38,8 @@ VIEWS = {
     "Payroll": ["social_security_revenue", "social_security_expenditure", "social_security_balance",
                 "beneficiaries", "medicare_revenue", "employer_payroll", "income_tax_revenue", "tax_revenue"],
     "Education": ["students", "population"],
+    "Mortality": ["population", "deaths", "inheritance", "estate_repayments",
+                  "debt_written_off", "unclaimed_estates", "estate_asset_sales", "public_care"],
     "Person": ["net_worth", "debt", "income", "spending", "housing_contribution", "net_support", "net_joint_transfer", "savings", "taxes", "employee_payroll_tax", "social_security_benefit", "public_healthcare", "out_of_pocket_healthcare", "healthcare_wage_tax", "transfers", "unexpected_expenses", "debt_payments", "age"],
 }
 
@@ -140,6 +144,9 @@ def run_controls():
     households = st.toggle("Model households", value=True,
                            help="Both scenarios share the same starting families, bills and joint accounts. "
                                 "Turn off to use the original individual model.")
+    mortality = st.toggle("Model mortality", value=False,
+                          help="Use the same age-based death draws in both runs. Uses the SSA 2023 "
+                               "period table with equal weighting by sex. Births are excluded.")
     population = st.number_input("People", 1, 100000, 10000)
     months = st.number_input("Months", 1, 600, 120)
     seed = st.number_input("Starting seed", 0, 2**32 - 51, 42)
@@ -175,18 +182,21 @@ def run_controls():
         progress = st.progress(0)
         groups = [{}, {}]
         try:
-            for index, (name, config) in enumerate([("Baseline", DEFAULTS), ("Alternative", settings)]):
-                runs = []
-                for i in range(count):
-                    progress.progress((index * count + i) / (2 * count), text=f"{name} · seed {seed+i}")
-                    progressive = tax_mode == "US federal 2026 in both" or (
-                        index == 1 and tax_mode == "US federal 2026 in alternative")
-                    payroll = payroll_mode == "Both scenarios" or (index == 1 and payroll_mode == "Alternative only")
-                    runs.append(simulate(population, months, seed+i, person, config,
-                                         households=households, progressive=progressive, payroll=payroll,
-                                         healthcare=care[index]))
-                for j in range(2):
-                    groups[j][name] = pd.concat([pair[j] for pair in runs], ignore_index=True)
+            bundle = BytesIO()
+            with ZipFile(bundle, "w", compression=ZIP_DEFLATED) as archive:
+                for index, (name, config) in enumerate([("Baseline", DEFAULTS), ("Alternative", settings)]):
+                    runs = []
+                    for i in range(count):
+                        progress.progress((index * count + i) / (2 * count), text=f"{name} · seed {seed+i}")
+                        progressive = tax_mode == "US federal 2026 in both" or (
+                            index == 1 and tax_mode == "US federal 2026 in alternative")
+                        payroll = payroll_mode == "Both scenarios" or (index == 1 and payroll_mode == "Alternative only")
+                        runs.append(simulate(population, months, seed+i, person, config,
+                                             households=households, progressive=progressive, payroll=payroll,
+                                             healthcare=care[index], archive=archive, label=name, mortality=mortality))
+                    for j in range(2):
+                        groups[j][name] = pd.concat([pair[j] for pair in runs], ignore_index=True)
+            st.session_state.bundle = bundle.getvalue()
             st.session_state.run = (groups, person, seed, count, settings, population, months, tax_mode, payroll_mode, care)
         except (RuntimeError, OSError, subprocess.TimeoutExpired) as error:
             st.error(str(error))
@@ -254,6 +264,10 @@ elif live:
     st.caption("Individual model · Enable Model households and rerun for shared finances.")
 
 views = [v for v in VIEWS if (live or v != "Person") and (v != "Households" or modes == {True})]
+if not all("deaths" in df for df in frames.values()):
+    views.remove("Mortality")
+else:
+    st.caption("Mortality enabled · Population counts survivors. Births are excluded.")
 if not all("social_security_revenue" in df for df in frames.values()) or (live and payroll_mode == "Off"):
     views.remove("Payroll")
 if not all("public_healthcare" in df for df in frames.values()):
@@ -262,7 +276,7 @@ view = st.segmented_control("View", views, default="Overview", required=True, la
 if view == "Person":
     chosen = st.selectbox(f"Person {person} · select seed", range(seed, seed + count))
     frames = {k: v[v.seed == chosen] for k, v in groups[1].items()}
-    st.caption(" · ".join(f"{k} at end of run — age {int(v.iloc[-1].age)}, {v.iloc[-1].employment}" for k, v in frames.items()))
+    st.caption(" · ".join(f"{k} at month {int(v.iloc[-1].month)} — age {int(v.iloc[-1].age)}, {v.iloc[-1].employment}" for k, v in frames.items()))
 elif live and count > 1:
     st.caption("Lines show seed means. Shading shows pointwise 95% Student t confidence intervals for each mean.")
 
@@ -270,6 +284,9 @@ common = set.intersection(*(set(df.columns) for df in frames.values()))
 metrics = [m for m in VIEWS[view] if m in common]
 if view == "Overview" and len(metrics) < 4:
     metrics = [m for m in ["total_savings", "total_debt", "employed", "government_debt"] if m in common]
+if view == "Mortality":
+    st.caption("Deaths and estate amounts are monthly. Unclaimed estates go to the treasury. "
+               "Public care covers dependent shortfalls when no adult remains in a household.")
 if view == "Healthcare":
     st.caption("Public payments cover routine care and medical shocks. The funding balance equals Medicare "
                "payroll revenue plus the extra wage tax minus public payments. All values are monthly. "
@@ -324,6 +341,11 @@ if len(frames) == 2:
     st.dataframe(pd.DataFrame(rows, columns=["Indicator", *frames, "Change"]), hide_index=True)
     st.caption("Change is the second scenario minus the first. Rate differences use percentage points.")
 with st.expander("Monthly data & downloads"):
+    if live:
+        st.download_button("Download complete experiment", st.session_state.bundle,
+                           f"whatif-{seed}-{count}-pairs.zip", "application/zip")
+        st.caption("Includes both scenarios, all seeds, person histories and settings. "
+                   "Unzip and run ./build/whatif --replay PATH_TO_FOLDER to check the results.")
     for name, df in frames.items():
         st.download_button(f"Download {name}", df.to_csv(index=False), f"{name}-{view}.csv", "text/csv")
         st.dataframe(df, hide_index=True)

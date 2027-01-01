@@ -2,6 +2,7 @@
 
 #include "config/EducationConfig.hpp"
 #include "config/EmploymentConfig.hpp"
+#include "config/MortalityConfig.hpp"
 #include "config/FinancialShockConfig.hpp"
 #include "config/HouseholdConfig.hpp"
 #include "config/PolicyConfig.hpp"
@@ -17,5 +18,6 @@ struct ScenarioConfig {
     LivingCosts costs;
     HouseholdConfig households;
     bool useHouseholds = false;
+    MortalityConfig mortality;
     void validate() const;
 };

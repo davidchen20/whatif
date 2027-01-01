@@ -39,11 +39,11 @@ void run(Audit audit, int count, PolicyConfig policy, std::optional<HouseholdCon
     std::vector<double> jointPayments(count);
     for (audit.month = 1; audit.month <= 25; ++audit.month) {
         const auto before = sim.getGovernment();
+        sim.step();
         double ubi = 0;
         if (policy.ubiEnabled)
             for (const auto& p : sim.people())
                 if (p.age >= 18) ubi += policy.monthlyUBI;
-        sim.step();
         const auto& g = sim.getGovernment();
         const auto& f = sim.monthlyFlows();
         const auto& stats = sim.monthlyHistory().back();

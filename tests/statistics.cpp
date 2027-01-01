@@ -1,4 +1,5 @@
 #include "statistics/StatisticsSystem.hpp"
+#include "statistics/Hardship.hpp"
 #include <cmath>
 #include <stdexcept>
 
@@ -9,6 +10,21 @@ void check(double actual, double expected, const char* metric) {
 }
 
 int main() {
+    Hardship history(100, 20);
+    history.record(40, 60, 20);
+    history.record(70, 0, 30);
+    history.record(1e-12, 0, 25);
+    history.record(15, 0, 40);
+    check(history.months, 4, "observed months");
+    check(history.shortMonths, 3, "shortfall months");
+    check(history.longest, 2, "longest shortfall");
+    check(history.consecutive, 1, "current shortfall");
+    check(history.recoveries, 1, "completed spells");
+    check(history.totalGap, 125, "cumulative shortfall");
+    check(history.depletionEvents, 1, "savings exhausted once");
+    check(history.borrowingMonths, 2, "borrowing months");
+    check(history.totalBorrowed, 25, "principal issued before repayments");
+
     const auto empty = StatisticsSystem::collect({}, {}, {}, 0);
     check(empty.adultMedianNetWorth, 0, "empty adult median");
     check(empty.shareNegativeNetWorth, 0, "empty negative wealth share");

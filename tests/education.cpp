@@ -53,7 +53,7 @@ void testDropoutAndTuition() {
     sim.run(12);
     int count = 0;
     for (const auto& p : sim.people()) {
-        if (p.age != 18) continue;
+        if (p.age != 17) continue;
         ++count;
         check(p.pursuingEducation == E::Bachelor && p.monthlyExpenses.education == 0,
               "Tuition charged before enrollment");

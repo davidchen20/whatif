@@ -28,6 +28,75 @@ EmploymentConfig fixedLaborForce() {
     return jobs;
 }
 
+void testAgeTransitions() {
+    auto jobs = fixedLaborForce();
+    jobs.monthlyJobLossProbability = 1;
+    jobs.monthlyJobFindingProbability = 1;
+    jobs.transitionsByAge = {{18, {.directHire = 1}}, {25, {.startSearch = 1}},
+                             {55, {.leave = 1}}, {65, {.retire = 1}}};
+    jobs.validate();
+    Person p;
+    p.id = 3;
+    auto update = [&](int age, Status status) {
+        p.age = age;
+        p.employmentStatus = status;
+        EmploymentSystem::updateLaborForceParticipation(p, jobs, KeyedRandom(42, 1));
+        return p.employmentStatus;
+    };
+    check(update(17, Status::OutsideLaborForce) == Status::OutsideLaborForce, "Early entry");
+    check(update(24, Status::OutsideLaborForce) == Status::Employed && p.hourlyWage > 0, "Direct hire");
+    check(update(64, Status::Employed) == Status::OutsideLaborForce && p.hourlyWage == 0, "Exit");
+    check(update(25, Status::OutsideLaborForce) == Status::Unemployed, "Search entry");
+    check(update(65, Status::Unemployed) == Status::Retired, "Retire from search");
+    check(update(70, Status::Retired) == Status::Retired, "Retirement reversed");
+    auto adults = workingAdults();
+    adults.initialLaborForceParticipation = 0;
+    jobs.transitionsByAge = {{16, {.directHire = 1}}};
+    Simulation sim;
+    sim.initializePopulation(100, 3, adults, jobs);
+    sim.step();
+    for (const auto& worker : sim.people())
+        check(worker.isEmployed() && worker.monthlyIncome.wages > 0, "Direct hire lost job in same month");
+    jobs.transitionsByAge = {{16, {.retire = 1}}};
+    sim.initializePopulation(100, 3, workingAdults(), jobs);
+    sim.step();
+    for (const auto& worker : sim.people())
+        check(worker.employmentStatus == Status::Retired && worker.monthlyIncome.wages == 0 &&
+              worker.weeklyWorkHours == 0, "Retired worker retained wages");
+}
+
+void testBirthday() {
+    PopulationConfig teens;
+    teens.ageWeights = {0, 1};
+    teens.initialUnemploymentRate = 0;
+    teens.participationByAge = {{16, 0}, {17, 1}, {18, 0}};
+    Simulation sim;
+    sim.initializePopulation(300, 42, teens, fixedLaborForce());
+    std::vector<int> cohort;
+    for (const auto& p : sim.people()) {
+        check(p.isEmployed() == (p.age == 17), "Age-specific initial participation");
+        if (p.age == 17) cohort.push_back(p.id);
+    }
+    check(!cohort.empty(), "Missing age boundary cohort");
+    PolicyConfig policy;
+    policy.ubiEnabled = true;
+    policy.monthlyUBI = 500;
+    policy.unemploymentBenefitsEnabled = false; // Isolate the UBI age boundary.
+    sim.updatePolicy(policy);
+    sim.run(12);
+    for (int id : cohort) {
+        const auto& p = sim.people().at(id);
+        check(p.age == 17 && p.monthlyIncome.governmentTransfers == 0 &&
+              p.monthlyExpenses.essentials() == 0, "Month 12 billed or reported as adult");
+    }
+    sim.step();
+    for (int id : cohort) {
+        const auto& p = sim.people().at(id);
+        check(p.age == 18 && p.monthlyIncome.governmentTransfers == 500 &&
+              p.monthlyExpenses.essentials() > 0, "Month 13 missing adult eligibility");
+    }
+}
+
 void testGraduation() {
     auto teens = workingAdults();
     teens.ageWeights = {0, 1};
@@ -51,7 +120,7 @@ void testGraduation() {
         check(graduates > 0, "Missing graduation cohort");
         sim.step();
         for (const auto& p : sim.people()) {
-            if (p.age != 18) continue;
+            if (p.age != 17) continue;
             check(!p.isStudent && p.education == EducationLevel::HighSchool, "Missing diploma");
             check(p.employmentStatus == (participation ? Status::Employed : Status::OutsideLaborForce),
                   "Graduation changed employment");
@@ -246,6 +315,8 @@ void testUnemploymentRate() {
 }
 
 int main() {
+    testAgeTransitions();
+    testBirthday();
     testGraduation();
     testRetirement();
     testParticipation();

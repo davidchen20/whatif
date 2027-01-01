@@ -40,6 +40,10 @@ struct IndividualExpenses {
     double taxes = 0.0;
     double unexpected = 0.0;
 
+    double essentials() const {
+        return housing + utilities + food + transportation + healthcare;
+    }
+
     double total() const {
         return housing + utilities + food + transportation + healthcare
              + education + discretionary + debtPayments + taxes + unexpected;
@@ -66,6 +70,9 @@ struct BehavioralCharacteristics {
 
 struct Person {
     int id = -1;
+    int deathMonth = 0;
+    bool alive() const { return deathMonth == 0; }
+    bool publicCare = false;
 
     // Finances
     IncomeBracket incomeBracket = IncomeBracket::MiddleIncome;
