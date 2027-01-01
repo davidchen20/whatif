@@ -6,7 +6,7 @@ import pandas as pd
 import plotly.graph_objects as go
 import streamlit as st
 
-from scenarios import DEFAULT_ANNUAL_BIRTH_PROBABILITY, DEFAULTS, RUNNER, interval, saved, simulate
+from scenarios import DEFAULT_ANNUAL_BIRTH_PROBABILITY, DEFAULTS, RUNNER, interval, paired_interval, saved, simulate
 
 st.set_page_config(page_title="WhatIf · Scenario explorer", layout="wide", page_icon="📊")
 st.markdown("""<style>
@@ -388,10 +388,22 @@ if len(frames) == 2:
     rows = []
     for key in metrics:
         a, b = (df.loc[df.month == end, key].mean() for df in (left, right))
-        change = f"{100*(b-a):+.2f} pp" if key in RATES else display(key, b-a)
-        rows.append([label(key), display(key, a), display(key, b), change])
+        def format_change(value):
+            return f"{100 * value:+.2f} pp" if key in RATES else display(key, value)
+
+        row = [label(key), display(key, a), display(key, b)]
+        if live:
+            mean, margin = paired_interval(left[left.month == end], right[right.month == end], key)
+            row.extend([format_change(mean), "—" if pd.isna(margin) else
+                        f"{format_change(mean - margin)} to {format_change(mean + margin)}"])
+        else:
+            row.append(format_change(b - a))
+        rows.append(row)
+    comparison = ["Mean paired change", "95% CI"] if live else ["Change"]
     st.subheader(f"Month {end} comparison")
-    st.dataframe(pd.DataFrame(rows, columns=["Indicator", *frames, "Change"]), hide_index=True)
+    st.dataframe(pd.DataFrame(rows, columns=["Indicator", *frames, *comparison]), hide_index=True)
+    if live:
+        st.caption("The 95% Student t interval uses differences within matching seeds and requires at least two pairs.")
     st.caption("Change is the second scenario minus the first. Rate differences use percentage points.")
 with st.expander("Monthly data & downloads"):
     if live:

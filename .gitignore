@@ -20,6 +20,8 @@ __pycache__/
 /.codex/
 /.aws/
 /NEXT_STEPS.md
+/AGENTS.md
+/RESUME_NOTES.md
 .env
 .env.*
 !.env.example

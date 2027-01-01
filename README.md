@@ -53,7 +53,7 @@ cmake --build build --parallel
 3. Choose a person ID before running to follow that person in both scenarios. Compare IDs within the same seed because each seed generates a different population.
 4. Open **Monthly data & downloads** and choose **Download complete experiment** to save both scenarios, every seed and the tracked histories. Unzip it before replay. Individual CSV downloads are still available.
 
-With multiple seeds, the charts show monthly averages. Shaded bands show 95% confidence intervals for each scenario's mean. They don't measure uncertainty in the difference between policies.
+With multiple seeds, the charts show monthly averages and 95% confidence intervals for each scenario’s mean. The live comparison table reports the average final-month difference across matched seeds (second scenario minus first) and its 95% Student t confidence interval. The interval requires at least two pairs.
 
 ### Model mortality
 

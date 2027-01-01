@@ -50,9 +50,12 @@ target_link_libraries(whatif_dashboard PRIVATE whatif_core)
 
 include(CTest)
 if(BUILD_TESTING)
-    foreach(test_name partnerships marriage independent_living childcare births child_age mortality validation keyed_random accounting healthcare payroll tax household_system households household_config population consumption employment education shocks statistics experiment)
+    foreach(test_name demographic_validation partnerships marriage independent_living childcare births child_age mortality validation keyed_random accounting healthcare payroll tax household_system households household_config population consumption employment education shocks statistics experiment)
         add_executable(${test_name}_tests tests/${test_name}.cpp)
         target_link_libraries(${test_name}_tests PRIVATE whatif_core)
         add_test(NAME ${test_name} COMMAND ${test_name}_tests)
     endforeach()
 endif()
+
+add_executable(survival_cohorts EXCLUDE_FROM_ALL analysis/survival_cohorts.cpp)
+target_link_libraries(survival_cohorts PRIVATE whatif_core)

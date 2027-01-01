@@ -80,3 +80,5 @@ dependency reassignment, estate priority, complete population loss and
 monthly cash and debt reconciliation under high mortality. The rules are
 modeling choices and omit wills, probate delays, inheritance tax and
 survivor benefits.
+
+The [survival validation report](survival-validation.md) compares the production simulation with constant-risk theory and held-out 2022 period survival.

@@ -12,7 +12,7 @@ from streamlit.testing.v1 import AppTest
 
 ANALYSIS = Path(__file__).resolve().parents[1] / "analysis"
 sys.path.insert(0, str(ANALYSIS))
-from scenarios import interval, simulate, DEFAULTS, RUNNER
+from scenarios import paired_interval, interval, simulate, DEFAULTS, RUNNER
 
 
 class DashboardTests(unittest.TestCase):
@@ -130,6 +130,14 @@ class DashboardTests(unittest.TestCase):
         self.assertFalse(app.exception)
         self.assertNotIn("Births", app.segmented_control[0].options)
 
+    def test_paired_interval(self):
+        left = pd.DataFrame({"seed": [1, 2, 3], "value": [100, 500, 800]})
+        right = pd.DataFrame({"seed": [3, 1, 2], "value": [803, 101, 502]})
+        mean, margin = paired_interval(left, right, "value")
+        self.assertEqual(mean, 2)
+        self.assertAlmostEqual(margin, 2.4841377, places=5)
+        self.assertTrue(pd.isna(paired_interval(left, right.iloc[:1], "value")[1]))
+
     def test_interval(self):
         frame = pd.DataFrame({"month": [1, 1, 1, 2], "value": [1, 2, 3, 7]})
         mean, margin = interval(frame, "value")
@@ -229,8 +237,8 @@ class DashboardTests(unittest.TestCase):
         self.assertFalse(app.exception)
         table = app.dataframe[0].value.set_index("Indicator")
         self.assertEqual(len(table), 10)
-        self.assertTrue(table.loc["Households below essentials", "Change"].endswith(" pp"))
-        self.assertEqual(table.loc["Households", "Change"], "0")
+        self.assertTrue(table.loc["Households below essentials", "Mean paired change"].endswith(" pp"))
+        self.assertEqual(table.loc["Households", "Mean paired change"], "0")
         self.assertIn("$", table.loc["Monthly support between people", "Baseline"])
         app.segmented_control[0].set_value("Person").run()
         self.assertIn("net_support", app.dataframe[1].value.columns)

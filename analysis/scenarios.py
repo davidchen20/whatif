@@ -47,6 +47,16 @@ def interval(frame, metric):
     return mean, margin
 
 
+def paired_interval(left, right, metric):
+    """Mean and 95% t margin for within-seed differences at one month."""
+    pairs = left[["seed", metric]].merge(right[["seed", metric]], on="seed",
+                                        validate="one_to_one", suffixes=("_a", "_b"))
+    differences = (pairs[metric + "_b"] - pairs[metric + "_a"]).dropna()
+    n = len(differences)
+    margin = differences.sem() * t.ppf(.975, n - 1) if n >= 2 else float("nan")
+    return differences.mean(), margin
+
+
 def saved():
     files = sorted((ROOT / "results").glob("*.csv"))
     legacy = ROOT / "statistics.csv"
