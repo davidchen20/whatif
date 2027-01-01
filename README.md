@@ -140,3 +140,10 @@ and emigrants. Incoming and outgoing assets include personal assets, savings and
 joint savings. Debt includes personal and joint liabilities. The starting-cohort
 columns count original residents still present and sum their monthly income.
 Population and total income cover all current residents. Traces end at emigration.
+
+The live comparison includes a **Who is better off?** table for adults grouped by
+their starting employment status. It compares their final personal net worth
+across matched scenarios. Better or worse means a difference greater than $100.
+Each seed has equal weight, and intervals describe uncertainty across seeds.
+The table counts people who die or emigrate in either scenario separately.
+Personal net worth excludes shared household balances.

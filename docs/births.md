@@ -104,3 +104,5 @@ rate was 1.58 percentage points above mortality alone, annual consumption was
 $2.48 million higher and new borrowing was $1.31 million higher. These are
 single-seed simulation results. The study does not establish how accurately
 the household proxy predicts births or hardship in the U.S.
+
+See the [birth and population validation](birth-validation.md) for a 30-seed comparison with held-out rates.

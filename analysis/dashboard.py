@@ -6,7 +6,7 @@ import pandas as pd
 import plotly.graph_objects as go
 import streamlit as st
 
-from scenarios import DEFAULT_ANNUAL_BIRTH_PROBABILITY, DEFAULTS, RUNNER, interval, paired_interval, saved, simulate
+from scenarios import DEFAULT_ANNUAL_BIRTH_PROBABILITY, DEFAULTS, RUNNER, group_effects, interval, paired_interval, saved, simulate
 
 st.set_page_config(page_title="WhatIf · Scenario explorer", layout="wide", page_icon="📊")
 st.markdown("""<style>
@@ -215,7 +215,7 @@ def run_controls():
         st.code("cmake -S . -B build\ncmake --build build --target whatif_dashboard")
     if st.button("Run comparison", type="primary", width="stretch", disabled=not RUNNER.exists()):
         progress = st.progress(0)
-        groups = [{}, {}]
+        groups = [{}, {}, {}]
         try:
             bundle = BytesIO()
             with ZipFile(bundle, "w", compression=ZIP_DEFLATED) as archive:
@@ -233,13 +233,13 @@ def run_controls():
                                              childcare=childcare, independent_living=moves,
                                              move_out_probability=move_out, student_multiplier=student_multiplier,
                                              return_probability=return_chance, monthly_arrivals=monthly_arrivals,
-                                             emigration_probability=emigration_probability))
-                    for j in range(2):
+                                             emigration_probability=emigration_probability, include_snapshot=True))
+                    for j in range(3):
                         groups[j][name] = pd.concat([pair[j] for pair in runs], ignore_index=True)
             st.session_state.bundle = bundle.getvalue()
             st.session_state.run = (groups, person, seed, count, settings, population, months, tax_mode,
                                     payroll_mode, care, mortality, birth_probability if births else None, childcare, moves)
-        except (RuntimeError, OSError, subprocess.TimeoutExpired) as error:
+        except (RuntimeError, OSError, ValueError, subprocess.TimeoutExpired) as error:
             st.error(str(error))
         finally:
             progress.empty()
@@ -409,8 +409,41 @@ with st.expander("Monthly data & downloads"):
     if live:
         st.download_button("Download complete experiment", st.session_state.bundle,
                            f"whatif-{seed}-{count}-pairs.zip", "application/zip")
-        st.caption("Includes both scenarios, all seeds, person histories and settings. "
+        st.caption("Includes both scenarios, all seeds, person histories, population snapshots and settings. "
                    "Unzip and run ./build/whatif --replay PATH_TO_FOLDER to check the results.")
     for name, df in frames.items():
         st.download_button(f"Download {name}", df.to_csv(index=False), f"{name}-{view}.csv", "text/csv")
         st.dataframe(df, hide_index=True)
+
+if live:
+    st.subheader("Who is better off?")
+    st.caption("Adults grouped by employment at the start. Changes compare personal net worth at the end "
+               "of the alternative and baseline. Personal net worth excludes shared household balances.")
+    try:
+        effects = group_effects(groups[2]["Baseline"], groups[2]["Alternative"])
+        def effect_interval(value, margin, percentage=False):
+            if pd.isna(value):
+                return "—"
+            def fmt(number):
+                return f"{number:.1%}" if percentage else f"${number:,.0f}"
+            if pd.isna(margin):
+                return fmt(value)
+            return f"{fmt(value)} ({fmt(value - margin)} to {fmt(value + margin)})"
+
+        table = []
+        for row in effects.itertuples():
+            table.append([row.group, row.matched, row.excluded, row.seeds,
+                          effect_interval(row.better, row.better_margin, True),
+                          effect_interval(row.similar, row.similar_margin, True),
+                          effect_interval(row.worse, row.worse_margin, True),
+                          effect_interval(row.change, row.change_margin)])
+        st.dataframe(pd.DataFrame(table, columns=["Starting group", "People compared", "Not compared",
+                     "Seeds", "Better off", "Within $100", "Worse off", "Mean change"]),
+                     hide_index=True)
+        st.caption("Better or worse means a change greater than $100 in either direction. Each seed has equal "
+                   "weight. Parentheses show 95% intervals across seeds when at least two contain the group. "
+                   "Not compared means the person died or emigrated in at least one scenario. "
+                   "New arrivals and people outside these three starting groups are excluded.")
+    except (ValueError, KeyError) as error:
+        st.warning(f"Group comparison unavailable: {error}")
+

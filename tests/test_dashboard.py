@@ -12,7 +12,7 @@ from streamlit.testing.v1 import AppTest
 
 ANALYSIS = Path(__file__).resolve().parents[1] / "analysis"
 sys.path.insert(0, str(ANALYSIS))
-from scenarios import paired_interval, interval, simulate, DEFAULTS, RUNNER
+from scenarios import group_effects, paired_interval, interval, simulate, DEFAULTS, RUNNER
 
 
 class DashboardTests(unittest.TestCase):
@@ -116,7 +116,7 @@ class DashboardTests(unittest.TestCase):
         app.segmented_control[0].set_value("Births").run()
         self.assertFalse(app.exception)
         self.assertIn("Children under 18", app.dataframe[0].value["Indicator"].values)
-        frames, tracked = app.session_state["run"][0]
+        frames, tracked, snapshots = app.session_state["run"][0]
         first, second = frames.values()
         self.assertTrue(first.births.equals(second.births))
         self.assertGreater(first.births.sum(), 0)
@@ -124,11 +124,39 @@ class DashboardTests(unittest.TestCase):
         self.assertTrue((first.population == 100 + first.births.cumsum()).all())
         self.assertTrue(first.living_newborn_cohort.equals(first.births.cumsum()))
         self.assertEqual(len(tracked["Baseline"]), 3)
+        group_table = next(item.value for item in app.dataframe
+                           if "Starting group" in item.value.columns)
+        self.assertEqual(group_table["Starting group"].tolist(),
+                         ["Employed", "Unemployed", "Retired"])
         next(t for t in app.toggle if t.label == "Model households").set_value(False).run()
         self.assertNotIn("Model births", [t.label for t in app.toggle])
         app.button[0].click().run()
         self.assertFalse(app.exception)
         self.assertNotIn("Births", app.segmented_control[0].options)
+
+    def test_group_effects_match_people_and_exclude_departures(self):
+        base = pd.DataFrame([
+            [1, 0, 30, 0, 1, 1000], [1, 1, 40, 1, 1, 300],
+            [1, 2, 70, 3, 1, 500], [1, 3, 20, 0, 1, 100],
+            [2, 0, 30, 0, 1, 1000], [2, 1, 40, 1, 1, 300],
+        ], columns=["seed", "id", "opening_age", "opening_status", "resident", "net_worth"])
+        alt = base.copy()
+        alt["net_worth"] = [1200, 100, 500, 999, 900, 500]
+        alt.loc[3, "resident"] = 0
+        effects = group_effects(base, alt.iloc[::-1]).set_index("group")
+        self.assertEqual(effects.loc["Employed", "excluded"], 1)
+        self.assertEqual(effects.loc["Employed", "matched"], 2)
+        self.assertEqual(effects.loc["Employed", "better"], .5)
+        self.assertEqual(effects.loc["Employed", "similar"], .5)
+        self.assertEqual(effects.loc["Employed", "change"], 50)
+        self.assertEqual(effects.loc["Unemployed", "worse"], .5)
+        self.assertEqual(effects.loc["Retired", "similar"], 1)
+        identical = group_effects(base, base).set_index("group")
+        self.assertEqual(identical.loc["Employed", "similar"], 1)
+        self.assertEqual(identical.loc["Employed", "change"], 0)
+        self.assertTrue(pd.isna(effects.loc["Retired", "change_margin"]))
+        with self.assertRaises(ValueError):
+            group_effects(base, alt.iloc[:-1])
 
     def test_paired_interval(self):
         left = pd.DataFrame({"seed": [1, 2, 3], "value": [100, 500, 800]})

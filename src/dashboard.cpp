@@ -1,10 +1,13 @@
 // Run one scenario in a private working directory supplied by the dashboard.
 #include "simulation/Experiment.hpp"
+#include "simulation/Simulation.hpp"
 #include "statistics/StatisticsCsv.hpp"
 #include <fstream>
 #include <iostream>
 #include <string_view>
 #include <limits>
+#include <iomanip>
+#include <vector>
 
 int main(int argc, char** argv) try {
     const bool bundle = argc == 2 && std::string_view(argv[1]) == "--bundle";
@@ -60,7 +63,35 @@ int main(int argc, char** argv) try {
     config.employment = jobs;
     config.useHouseholds = households;
     experiment.addScenario("statistics", config);
-    experiment.run();
+    struct OpeningPerson {
+        int age;
+        EmploymentStatus status;
+    };
+    std::vector<OpeningPerson> opening;
+    std::vector<std::pair<bool, double>> closing;
+    int observation = 0;
+    experiment.run([&](const std::string&, const Simulation& sim) {
+        if (observation == 0) {
+            for (const auto& p : sim.people()) opening.push_back({p.age, p.employmentStatus});
+        }
+        if (observation == months) {
+            for (int i = 0; i < population; ++i) {
+                const auto& p = sim.people().at(i);
+                closing.emplace_back(p.resident(), p.netWorth());
+            }
+        }
+        ++observation;
+    });
+    if (bundle) {
+        std::ofstream snapshot("population_snapshot.csv");
+        snapshot.exceptions(std::ios::badbit | std::ios::failbit);
+        snapshot << "id,opening_age,opening_status,resident,net_worth\n" << std::setprecision(17);
+        for (int i = 0; i < population; ++i) {
+            snapshot << i << ',' << opening.at(i).age << ','
+                     << static_cast<int>(opening.at(i).status) << ','
+                     << closing.at(i).first << ',' << closing.at(i).second << '\n';
+        }
+    }
     if (bundle) {
         experiment.exportBundle("bundle");
     } else {
