@@ -10,6 +10,35 @@ The first 53 output bits give a uniform draw in [0, 1). Normal draws use both ha
 
 Use the same build and settings for replay. Math libraries and initial population sampling can differ by toolchain. The bundled CSVs predate keyed draws. Regenerate both sides together for a new comparison.
 
+## Configuration validation
+
+Call `scenario.validate()` to check settings without generating a population.
+`Experiment::addScenario` calls it automatically and also checks whether
+the requested population can be assembled from the permitted household
+sizes and age combinations. Invalid settings throw `std::invalid_argument`
+with the scenario name and reason. A rejected addition preserves prior results.
+
+- Experiments require positive population size and duration. Standalone
+  simulations still support empty populations and zero steps for testing.
+- Population age and education weights are relative and need a finite,
+  positive sum. Household probability distributions must sum to one within
+  1e-9. Every configured custom split needs a positive total adult weight.
+- Probabilities must be in [0, 1], including job loss and hiring after
+  applying education multipliers. Multipliers above one are allowed if
+  the resulting probability is valid.
+- Benefit amounts must be finite and nonnegative. The flat rate is checked
+  even when using federal taxes. Federal mode checks both filing schedules,
+  including deductions, rates and strictly increasing thresholds from zero.
+  Payroll and household settings are checked when their modules are enabled.
+- Dashboard seeds must be unsigned 32-bit integers. Older requests may omit
+  trailing options. If provided, healthcare options must be complete.
+
+Standalone `Simulation::updatePolicy` validates before replacing the current
+policy. For example, setting `monthlyUBI = -1` in a scenario called
+`candidate` produces `candidate: policy.monthlyUBI must be finite and nonnegative`.
+Numeric checks on sampled amounts still run during generation and simulation.
+Valid settings alone cannot guarantee every draw fits in a floating-point value.
+
 ## C++ example
 
 ```cpp

@@ -37,4 +37,5 @@ struct EmploymentConfig {
     double partTimeProbability = 0.169;
     double fullTimeHours = 40.0;
     double partTimeHours = 20.0;
+    void validate() const;
 };

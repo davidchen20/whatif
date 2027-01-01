@@ -81,4 +81,5 @@ struct HouseholdConfig {
     HouseholdCompositionConfig composition;
     HouseholdFinanceConfig finance;
     FinancialSupportConfig support;
+    void validate() const;
 };

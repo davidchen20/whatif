@@ -17,4 +17,5 @@ struct PolicyConfig {
     TaxConfig tax;
     PayrollConfig payroll;
     HealthcareConfig healthcare;
+    void validate() const;
 };

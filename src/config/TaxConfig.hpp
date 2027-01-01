@@ -13,6 +13,7 @@ struct TaxBracket {
 struct TaxSchedule {
     double standardDeduction;
     std::array<TaxBracket, 7> brackets;
+    void validate() const;
 };
 
 // IRS Rev. Proc. 2025-32, 2026 ordinary income. All amounts are annual USD.

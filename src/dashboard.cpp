@@ -3,43 +3,44 @@
 #include <fstream>
 #include <iomanip>
 #include <iostream>
+#include <limits>
 
 int main() try {
     int population, months, track;
-    unsigned seed;
+    long long seed;
     PolicyConfig policy;
     EmploymentConfig jobs;
     if (!(std::cin >> population >> months >> seed >> track >> policy.incomeTaxRate
           >> policy.monthlyUBI >> policy.monthlyUnemploymentBenefit
           >> jobs.monthlyJobLossProbability >> jobs.retirementSavingsYears)
         || population < 1 || months < 1 || track < 0 || track >= population
-        || policy.incomeTaxRate < 0 || policy.incomeTaxRate > 1
-        || policy.monthlyUBI < 0 || policy.monthlyUnemploymentBenefit < 0)
+        || seed < 0 || seed > std::numeric_limits<unsigned>::max())
         throw std::invalid_argument("Invalid dashboard run settings");
 
     policy.ubiEnabled = policy.monthlyUBI > 0;
-    bool households = false;
-    if (!(std::cin >> households) && !std::cin.eof())
+    // Older dashboard requests can omit trailing options.
+    auto hasOption = [] { return !std::cin.eof() && (std::cin >> std::ws).peek() != EOF; };
+    bool households = false, progressive = false;
+    if (hasOption() && !(std::cin >> households))
         throw std::invalid_argument("Invalid household mode");
-    bool progressive = false;
-    if (std::cin >> progressive) {
-        if (progressive) policy.tax.model = IncomeTaxModel::Federal2026;
-    } else if (!std::cin.eof()) throw std::invalid_argument("Invalid tax model");
-    if (!(std::cin >> policy.payroll.enabled) && !std::cin.eof())
+    if (hasOption() && !(std::cin >> progressive))
+        throw std::invalid_argument("Invalid tax model");
+    if (progressive) policy.tax.model = IncomeTaxModel::Federal2026;
+    if (hasOption() && !(std::cin >> policy.payroll.enabled))
         throw std::invalid_argument("Invalid payroll mode");
-    int coverage;
-    auto& care = policy.healthcare;
-    if (std::cin >> coverage) {
-        if (coverage < 0 || coverage > 2 ||
-            !(std::cin >> care.eligibilityAge >> care.publicShare >> care.wageTaxRate))
+    if (hasOption()) {
+        int coverage;
+        auto& care = policy.healthcare;
+        if (!(std::cin >> coverage >> care.eligibilityAge >> care.publicShare >> care.wageTaxRate)
+            || coverage < 0 || coverage > 2)
             throw std::invalid_argument("Invalid healthcare settings");
         care.model = static_cast<HealthcareModel>(coverage);
-        care.validate();
     }
+    if (hasOption()) throw std::invalid_argument("Unexpected dashboard settings");
     Simulation sim;
+    sim.updatePolicy(policy);
     sim.initializePopulation(population, seed, {}, jobs, {}, {},
                              households ? std::optional{HouseholdConfig{}} : std::nullopt);
-    sim.updatePolicy(policy);
     std::ofstream out;
     out.exceptions(std::ios::badbit | std::ios::failbit);
     out.open("person.csv");

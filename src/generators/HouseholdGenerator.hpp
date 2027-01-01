@@ -10,5 +10,6 @@ struct HouseholdPopulation {
 
 class HouseholdGenerator {
 public:
+    static void validateSize(int size, const ScenarioConfig& config);
     static HouseholdPopulation generate(int size, unsigned seed, const ScenarioConfig& config = {});
 };

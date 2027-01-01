@@ -43,4 +43,5 @@ struct PopulationConfig {
     double unsecuredDebtRate = 0.554;
     double medianUnsecuredDebt = 10000.0;
     double debtLogStdDev = 1.2;
+    void validate() const;
 };

@@ -17,4 +17,5 @@ struct ScenarioConfig {
     LivingCosts costs;
     HouseholdConfig households;
     bool useHouseholds = false;
+    void validate() const;
 };

@@ -11,6 +11,15 @@ from scenarios import interval, simulate, DEFAULTS
 
 
 class DashboardTests(unittest.TestCase):
+    def test_invalid_run_settings(self):
+        for seed in (-1, 2**32):
+            with self.assertRaisesRegex(RuntimeError, "dashboard run settings"):
+                simulate(10, 1, seed, 0, DEFAULTS)
+        with self.assertRaisesRegex(RuntimeError, "monthlyUBI"):
+            simulate(10, 1, 42, 0, (20, -1, 1000, 1, 25))
+        with self.assertRaisesRegex(RuntimeError, "healthcare settings"):
+            simulate(10, 1, 42, 0, DEFAULTS, healthcare=("invalid",))
+
     def test_matched_runs(self):
         base, person = simulate(25, 6, 42, 2, DEFAULTS)
         ubi, tracked = simulate(25, 6, 42, 2, (20, 1000, 1000, 1, 25))

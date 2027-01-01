@@ -150,9 +150,8 @@ void allocate(Household& home, std::vector<Person>& people, double jointFraction
 }
 }
 
-HouseholdPopulation HouseholdGenerator::generate(int size, unsigned seed, const ScenarioConfig& config) {
-    if (size < 0) throw std::invalid_argument("Negative population size");
-    const auto& [c, f, support] = config.households;
+void HouseholdConfig::validate() const {
+    const auto& [c, f, rules] = *this;
     for (const auto* d : {&c.householdSizeDistribution, &c.childrenDistribution,
                           &c.partnerAgeGapDistribution, &c.parentAgeGapDistribution})
         distribution(*d);
@@ -160,41 +159,76 @@ HouseholdPopulation HouseholdGenerator::generate(int size, unsigned seed, const 
     if (c.parentAgeGapDistribution.begin()->first < 18 || c.partnerAgeGapDistribution.begin()->first < 0 ||
         c.childrenDistribution.begin()->first < 0)
         throw std::invalid_argument("Invalid household age gap or child count");
-    if (support.dependentAgeLimit < 18 ||
-        !support.supportObligations.contains(R::Parent) ||
-        support.supportObligations.at(R::Parent) != SupportObligation::Mandatory)
+    if (rules.dependentAgeLimit < 18 ||
+        !rules.supportObligations.contains(R::Parent) ||
+        rules.supportObligations.at(R::Parent) != SupportObligation::Mandatory)
         throw std::invalid_argument("Dependent children require parental support through age 17");
     for (auto [age, rate] : c.marriageRateByAge) probability(rate);
-    for (auto [category, rate] : f.sharedExpenseProbabilities) probability(rate);
+    for (auto [category, rate] : f.sharedExpenseProbabilities) {
+        probability(rate);
+        if (rate > 0 && (category < ExpenseCategory::Housing ||
+            (category > ExpenseCategory::Education && category != ExpenseCategory::Unexpected)))
+            throw std::invalid_argument("Unsupported shared expense category");
+    }
+    for (auto role : {R::Child, R::Spouse, R::Partner, R::Sibling, R::ExtendedFamily, R::Roommate}) {
+        if (!rules.supportObligations.contains(role))
+            throw std::invalid_argument("Missing household support obligation");
+    }
+    for (auto [role, obligation] : rules.supportObligations)
+        if (obligation < SupportObligation::None || obligation > SupportObligation::Mandatory)
+            throw std::invalid_argument("Unknown household support obligation");
+    if (!(f.childCostFraction >= 0 && f.childCostFraction <= 1))
+        throw std::invalid_argument("households.finance.childCostFraction must be in [0, 1]");
+    if (!(f.jointDepositFraction >= 0 && f.jointDepositFraction <= 1))
+        throw std::invalid_argument("households.finance.jointDepositFraction must be in [0, 1]");
     for (double p : {c.partnerEducationMatch, c.familyEducationMatch, c.partnerWageCorrelation,
                      f.sharedSavingsProbability, f.sharedDebtProbability, f.jointBalanceFraction,
-                     support.maxSupportFraction, support.voluntarySupportProbability}) probability(p);
+                     rules.maxSupportFraction, rules.voluntarySupportProbability}) probability(p);
     for (auto [type, mass] : c.householdTypeDistribution) {
         if (!mass) continue;
+        if (type < H::Single || type > H::Multigenerational)
+            throw std::invalid_argument("Unknown household type");
         if (!f.contributionStrategyDistribution.contains(type))
             throw std::invalid_argument("Missing contribution strategies");
-        distribution(f.contributionStrategyDistribution.at(type));
+        const auto& strategies = f.contributionStrategyDistribution.at(type);
+        distribution(strategies);
+        for (auto [strategy, weight] : strategies)
+            if (strategy < C::Equal || strategy > C::Custom)
+                throw std::invalid_argument("Unknown household contribution strategy");
     }
 
-    auto plans = layouts(c, size);
-    HouseholdPopulation result;
-    std::vector<PopulationGenerator::Profile> profiles;
-    std::seed_seq structureSeed{seed, 6u}, financeSeed{seed, 7u};
-    std::mt19937 rng(structureSeed), finance(financeSeed);
-    Ages ages(config.population, size);
-    auto parentGap = [&](int gap) { return gap >= 18 ? gapWeight(c.parentAgeGapDistribution, gap, config.population.maxAge) : 0.; };
-    auto any = [](int) { return 1.; };
-    auto link = [&](int from, int to, R role) {
-        auto obligation = support.supportObligations.at(role);
-        if (role == R::Parent && profiles[to].age >= support.dependentAgeLimit)
-            obligation = SupportObligation::None;
-        result.relationships.push_back({from, to, role, obligation});
-    };
-    auto connect = [&](int a, int b, R type, R reverse) {
-        link(a, b, type);
-        link(b, a, reverse);
-    };
+    // Members are ordered adults first. Every possible split needs an adult payer.
+    const bool shares = std::any_of(f.sharedExpenseProbabilities.begin(), f.sharedExpenseProbabilities.end(),
+                                    [](auto item) { return item.second > 0; });
+    for (const auto& plan : layouts(c, c.householdSizeDistribution.rbegin()->first)) {
+        const auto& strategies = f.contributionStrategyDistribution.at(plan.type);
+        if (!shares || plan.size == 1 || !strategies.contains(C::Custom) || !strategies.at(C::Custom)) continue;
+        const auto weights = f.customWeightsBySize.find(plan.size);
+        if (weights == f.customWeightsBySize.end() || weights->second.size() != size_t(plan.size))
+            throw std::invalid_argument("Missing custom contribution weights for household size");
+        double adultWeight = 0;
+        for (int i = 0; i < plan.size; ++i) {
+            const double weight = weights->second[i];
+            if (!std::isfinite(weight) || weight < 0)
+                throw std::invalid_argument("Invalid custom contribution weight");
+            if (i < plan.size - plan.children) adultWeight += weight;
+        }
+        if (!(adultWeight > 0 && std::isfinite(adultWeight)))
+            throw std::invalid_argument("Custom contribution weights require an adult payer");
+    }
+}
 
+namespace {
+struct FeasibleLayouts {
+    std::vector<Layout> plans;
+    std::vector<double> childMass, elderMass, partnerMass;
+    std::vector<bool> possible;
+};
+
+FeasibleLayouts feasibleLayouts(int size, const ScenarioConfig& config, const Ages& ages) {
+    const auto& c = config.households.composition;
+    auto plans = layouts(c, size);
+    auto parentGap = [&](int gap) { return gap >= 18 ? gapWeight(c.parentAgeGapDistribution, gap, config.population.maxAge) : 0.; };
     const int oldest = config.population.maxAge;
     std::vector<double> childMass(oldest + 1), elderMass(oldest + 1), partnerMass(oldest + 1);
     for (int a = 18; a <= oldest; ++a) {
@@ -215,15 +249,53 @@ HouseholdPopulation HouseholdGenerator::generate(int size, unsigned seed, const 
         }
         return true;
     });
-    fit(plans, c, std::accumulate(ages.target.begin(), ages.target.begin() + 18, 0.));
     // Keep only choices that leave a representable remainder.
-    std::vector<bool> possible(size + 1, false);
+    std::vector<bool> possible(size_t(size) + 1, false);
     possible[0] = true;
     for (int i = 1; i <= size; ++i)
         for (auto& p : plans)
             if (p.size <= i && possible[i - p.size]) { possible[i] = true; break; }
     if (!possible[size]) throw std::invalid_argument("Household sizes cannot fill population");
 
+    return {std::move(plans), std::move(childMass), std::move(elderMass),
+            std::move(partnerMass), std::move(possible)};
+}
+}
+
+void HouseholdGenerator::validateSize(int size, const ScenarioConfig& config) {
+    if (size < 0) throw std::invalid_argument("Negative population size");
+    config.population.validate();
+    config.households.validate();
+    feasibleLayouts(size, config, Ages(config.population, size));
+}
+
+HouseholdPopulation HouseholdGenerator::generate(int size, unsigned seed, const ScenarioConfig& config) {
+    if (size < 0) throw std::invalid_argument("Negative population size");
+    config.population.validate();
+    config.employment.validate();
+    config.households.validate();
+    const auto& [c, f, support] = config.households;
+    HouseholdPopulation result;
+    std::vector<PopulationGenerator::Profile> profiles;
+    std::seed_seq structureSeed{seed, 6u}, financeSeed{seed, 7u};
+    std::mt19937 rng(structureSeed), finance(financeSeed);
+    Ages ages(config.population, size);
+    auto parentGap = [&](int gap) { return gap >= 18 ? gapWeight(c.parentAgeGapDistribution, gap, config.population.maxAge) : 0.; };
+    auto any = [](int) { return 1.; };
+    auto link = [&](int from, int to, R role) {
+        auto obligation = support.supportObligations.at(role);
+        if (role == R::Parent && profiles[to].age >= support.dependentAgeLimit)
+            obligation = SupportObligation::None;
+        result.relationships.push_back({from, to, role, obligation});
+    };
+    auto connect = [&](int a, int b, R type, R reverse) {
+        link(a, b, type);
+        link(b, a, reverse);
+    };
+
+    const int oldest = config.population.maxAge;
+    auto [plans, childMass, elderMass, partnerMass, possible] = feasibleLayouts(size, config, ages);
+    fit(plans, c, std::accumulate(ages.target.begin(), ages.target.begin() + 18, 0.));
     for (int remaining = size; remaining > 0;) {
         std::vector<std::pair<int, double>> choices;
         for (int i = 0; i < static_cast<int>(plans.size()); ++i) {

@@ -13,16 +13,10 @@ TaxBreakdown TaxSystem::calculateTaxes(double income, FilingStatus status,
     }
 
     const auto& schedule = status == FilingStatus::MarriedJoint ? policy.tax.joint : policy.tax.single;
-    if (!std::isfinite(schedule.standardDeduction) || schedule.standardDeduction < 0 ||
-        schedule.brackets.front().lowerBound != 0)
-        throw std::invalid_argument("Invalid tax deduction or first bracket");
+    schedule.validate();
     TaxBreakdown result;
     result.taxableIncome = std::max(0., income - schedule.standardDeduction);
-    double previous = -1;
     for (auto [lower, rate] : schedule.brackets) {
-        if (!std::isfinite(lower) || lower <= previous || !(rate >= 0 && rate <= 1))
-            throw std::invalid_argument("Invalid tax bracket");
-        previous = lower;
         if (result.taxableIncome <= lower) continue;
         // Add only the rate increment on dollars above this threshold.
         result.incomeTax += (result.taxableIncome - lower) * (rate - result.marginalRate);

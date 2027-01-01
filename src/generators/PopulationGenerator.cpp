@@ -6,24 +6,6 @@
 #include <stdexcept>
 
 namespace {
-void validateDistribution(double rate, double median, double spread) {
-    if (!(rate >= 0 && rate <= 1) || !std::isfinite(median) || median <= 0 ||
-        !std::isfinite(spread) || spread < 0) {
-        throw std::invalid_argument("Expected rate in [0,1], positive median and nonnegative log spread");
-    }
-}
-
-template <std::size_t N>
-void validateWeights(const std::array<double, N>& weights) {
-    double total = 0;
-    for (double weight : weights) {
-        if (weight < 0) throw std::invalid_argument("Negative population weight");
-        total += weight;
-    }
-    if (!std::isfinite(total) || total <= 0)
-        throw std::invalid_argument("Weights must have a finite positive sum");
-}
-
 EducationLevel educationFor(int age, int category) {
     using E = EducationLevel;
     constexpr E levels[] = {E::Primary, E::SomeHighSchool, E::HighSchool, E::Vocational,
@@ -41,24 +23,9 @@ std::vector<Person> PopulationGenerator::generate(int size, unsigned int seed, c
 std::vector<Person> PopulationGenerator::generateProfiles(int size, unsigned seed,
         const PopulationConfig& populationConfig, const EmploymentConfig& employmentConfig,
         const std::vector<Profile>& profiles) {
-    for (const auto& [level, effects] : employmentConfig.educationEffects) {
-        if (!std::isfinite(effects.startingWage) || effects.startingWage <= 0 ||
-            !std::isfinite(effects.jobFinding) || effects.jobFinding < 0 ||
-            !std::isfinite(effects.jobLoss) || effects.jobLoss < 0)
-            throw std::invalid_argument("Invalid education employment multiplier");
-    }
     if (size < 0) throw std::invalid_argument("Negative population size");
-    validateDistribution(populationConfig.financialAccountOwnershipRate, populationConfig.medianFinancialBalance,
-                    populationConfig.savingsLogStdDev);
-    validateDistribution(populationConfig.unsecuredDebtRate, populationConfig.medianUnsecuredDebt, populationConfig.debtLogStdDev);
-    validateWeights(populationConfig.ageWeights);
-    validateWeights(populationConfig.educationWeights);
-    validateDistribution(employmentConfig.partTimeProbability, employmentConfig.medianHourlyWage, employmentConfig.wageLogStdDev);
-    if (populationConfig.maxAge < 80 || !(populationConfig.initialLaborForceParticipation >= 0 && populationConfig.initialLaborForceParticipation <= 1)
-        || !(populationConfig.initialUnemploymentRate >= 0 && populationConfig.initialUnemploymentRate <= 1)
-        || !(employmentConfig.partTimeHours > 0 && employmentConfig.partTimeHours <= employmentConfig.fullTimeHours
-             && employmentConfig.fullTimeHours <= 168))
-        throw std::invalid_argument("Invalid age, labor rate or weekly hours");
+    populationConfig.validate();
+    employmentConfig.validate();
 
     std::vector<Person> population(size);
     std::seed_seq demographicSeed{seed, 2u};

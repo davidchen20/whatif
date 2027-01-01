@@ -3,6 +3,7 @@ cmake_minimum_required(VERSION 3.16)
 project(whatif LANGUAGES CXX)
 
 add_library(whatif_core
+    src/config/ScenarioConfig.cpp
     src/simulation/Simulation.cpp
     src/simulation/Experiment.cpp
     src/statistics/StatisticsCsv.cpp
@@ -30,7 +31,7 @@ target_link_libraries(whatif_dashboard PRIVATE whatif_core)
 
 include(CTest)
 if(BUILD_TESTING)
-    foreach(test_name keyed_random accounting healthcare payroll tax household_system households household_config population consumption employment education shocks statistics experiment)
+    foreach(test_name validation keyed_random accounting healthcare payroll tax household_system households household_config population consumption employment education shocks statistics experiment)
         add_executable(${test_name}_tests tests/${test_name}.cpp)
         target_link_libraries(${test_name}_tests PRIVATE whatif_core)
         add_test(NAME ${test_name} COMMAND ${test_name}_tests)

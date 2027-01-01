@@ -18,33 +18,23 @@ void Simulation::initializePopulation(int populationSize, unsigned int seed,
             std::optional<HouseholdConfig> households) {
     shockConfig.validate();
     educationConfig.validate();
-    education = educationConfig;
-    for (double probability : {employmentConfig.monthlyStartSearchingProbability,
-                               employmentConfig.monthlyStopSearchingProbability,
-                               employmentConfig.monthlyQuitAndLeaveProbability,
-                               employmentConfig.monthlyJobLossProbability,
-                               employmentConfig.monthlyJobFindingProbability}) {
-        if (!(probability >= 0 && probability <= 1))
-            throw std::invalid_argument("Monthly employment probability must be in [0, 1]");
-    }
-    if (!std::isfinite(employmentConfig.retirementSavingsYears) || employmentConfig.retirementSavingsYears < 0)
-        throw std::invalid_argument("Retirement savings years must be finite and nonnegative");
-    shocks = shockConfig;
-    employment = employmentConfig;
     if (households) {
         ScenarioConfig scenario;
         scenario.population = populationConfig;
-        scenario.employment = employment;
+        scenario.employment = employmentConfig;
         scenario.households = *households;
         auto generated = HouseholdGenerator::generate(populationSize, seed, scenario);
         population = std::move(generated.people);
         homes = std::move(generated.households);
         links = std::move(generated.relationships);
     } else {
-        population = PopulationGenerator::generate(populationSize, seed, populationConfig, employment);
+        population = PopulationGenerator::generate(populationSize, seed, populationConfig, employmentConfig);
         homes.clear();
         links.clear();
     }
+    education = educationConfig;
+    shocks = shockConfig;
+    employment = employmentConfig;
     householdConfig = std::move(households);
     populationSeed = seed;
     currentMonth = 0;
@@ -54,6 +44,7 @@ void Simulation::initializePopulation(int populationSize, unsigned int seed,
 }
 
 void Simulation::updatePolicy(const PolicyConfig& policy) {
+    policy.validate();
     this->policy = policy;
 }
 
@@ -116,6 +107,7 @@ void Simulation::step() {
 }
 
 void Simulation::run(int months) {
+    if (months < 0) throw std::invalid_argument("Negative simulation duration");
     for (int i = 0; i < months; i++) {
         step();
     }

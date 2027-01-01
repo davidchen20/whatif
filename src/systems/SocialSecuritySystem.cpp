@@ -24,12 +24,7 @@ void saveYear(EarningsRecord& record, double wages, const PayrollConfig& config)
 
 void SocialSecuritySystem::initialize(std::span<Person> people, const PayrollConfig& config,
                                       const EmploymentConfig& jobs, unsigned seed) {
-    for (double rate : {config.socialSecurityRate, config.medicareRate,
-                        config.additionalMedicareRate, config.priorWorkProbability})
-        if (!(rate >= 0 && rate <= 1)) throw std::invalid_argument("Invalid payroll rate");
-    for (double limit : {config.wageBase, config.earningsPerCredit, config.withholdingThreshold})
-        if (!std::isfinite(limit) || limit <= 0) throw std::invalid_argument("Invalid payroll threshold");
-    if (config.claimAge < 1) throw std::invalid_argument("Invalid claim age");
+    config.validate();
     if (!config.estimatePriorEarnings) return;
     const KeyedRandom rng(seed, 0);
     for (auto& p : people) {

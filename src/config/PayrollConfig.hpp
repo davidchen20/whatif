@@ -11,4 +11,5 @@ struct PayrollConfig {
     int claimAge = 67;
     bool estimatePriorEarnings = true;
     double priorWorkProbability = .75; // Synthetic probability per working-age year
+    void validate() const;
 };

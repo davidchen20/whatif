@@ -1,19 +1,26 @@
 #include "Experiment.hpp"
 #include "Simulation.hpp"
+#include "generators/HouseholdGenerator.hpp"
 #include "statistics/StatisticsCsv.hpp"
 #include <stdexcept>
 #include <utility>
 
 Experiment::Experiment(int populationSize, unsigned int seed, int months)
     : populationSize(populationSize), seed(seed), months(months) {
-    if (populationSize < 0 || months < 0)
-        throw std::invalid_argument("Population size and months must be nonnegative");
+    if (populationSize <= 0 || months <= 0)
+        throw std::invalid_argument("Population size and months must be positive");
 }
 
 void Experiment::addScenario(std::string name, ScenarioConfig config) {
     if (name.empty() || name == "." || name == ".." ||
         name.find_first_of("/\\") != std::string::npos || name.find('\0') != std::string::npos)
         throw std::invalid_argument("Expected a scenario name without a directory");
+    try {
+        config.validate();
+        if (config.useHouseholds) HouseholdGenerator::validateSize(populationSize, config);
+    } catch (const std::invalid_argument& error) {
+        throw std::invalid_argument(name + ": " + error.what());
+    }
     if (!scenarios.emplace(std::move(name), std::move(config)).second)
         throw std::invalid_argument("Duplicate scenario name");
     histories.clear();
