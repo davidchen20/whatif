@@ -25,6 +25,28 @@ double E::*field(Category category) {
     }
 }
 
+struct CareCosts {
+    double childcare, school, other;
+};
+
+// Synthetic monthly dollars per minor. See docs/childcare.md.
+CareCosts careCosts(int age) {
+    if (age < 3) return {1000, 0, 100};
+    if (age < 5) return {750, 0, 75};
+    if (age < 13) return {300, 80, 50};
+    return {0, 120, 40};
+}
+
+void chargeCare(Person& child, double adultIncome, MonthlyFlows& flows) {
+    const auto costs = careCosts(child.age);
+    const double subsidy = !child.publicCare && adultIncome <= 4000 ? costs.childcare * 0.5 : 0;
+    child.monthlyExpenses.dependentCare = costs.childcare + costs.school + costs.other - subsidy;
+    flows.childcare += costs.childcare;
+    flows.schoolExpenses += costs.school;
+    flows.otherCare += costs.other;
+    flows.childcareSubsidy += subsidy;
+}
+
 double available(const Person& p) {
     return p.savings + p.cashFlow();
 }
@@ -185,12 +207,20 @@ void HouseholdSystem::settleMonth(std::vector<Person>& people, std::vector<House
     std::vector<bool> seen(people.size());
     std::vector<double> shared(people.size());
     for (auto& home : homes) {
+        double adultIncome = 0;
+        if (flows.childcareEnabled) {
+            for (int id : home.memberIds) {
+                const auto& member = people.at(id);
+                if (member.age >= 18) adultIncome += member.monthlyIncome.total();
+            }
+        }
         for (int id : home.memberIds) {
             auto& p = people.at(id);
             if (p.id != id || seen[id]) throw std::invalid_argument("Invalid household membership");
             seen[id] = true;
             prepareConsumption(p, costs, EducationSystem::tuition(p, education));
             if (p.age < 18) {
+                if (flows.childcareEnabled) chargeCare(p, adultIncome, flows);
                 auto base = costs.essentials(IncomeBracket::LowIncome);
                 p.monthlyExpenses.food = base.food * config.finance.childCostFraction;
                 p.monthlyExpenses.transportation = base.transportation * config.finance.childCostFraction;

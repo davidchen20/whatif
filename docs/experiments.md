@@ -81,6 +81,20 @@ trial/
     ubi.csv
 ```
 
+Schema 6 adds the household-only `childcare` switch. Schemas 1–5 load with
+childcare disabled. Run `./build/whatif --childcare` to compare `fixed` and
+`childcare` with the same starting families. With `--births` or `--mortality`,
+compare `childcare` with the matching demographic scenario (`combined` if both
+are enabled). The dashboard's **Model childcare** toggle applies to both runs.
+The `childcare`, `school_expenses` and `other_care` columns report gross monthly
+charges. The `childcare_subsidy` column reports the publicly funded subsidy.
+
+Schema 5 adds `births.enabled` and `births.annualProbability` to each scenario.
+Schemas 1–4 load with births disabled. Enabling births requires household mode.
+The statistics CSV then includes monthly births and deaths, children under 18,
+living people born during the run and new borrowing. The tracked ID must belong
+to the opening population. See [birth timing and comparisons](births.md).
+
 Schema 4 records the annual mortality schedule. Earlier bundles load with mortality disabled. Schema 3 adds optional monthly labor transitions by age. Older bundles load with an empty transition table. Schema 2 added optional age-specific starting participation rates. Schema 1 bundles load with an empty age table. The corrected age timing can change year-end results when replaying older bundles. The manifest stores the population, seed, month count, optional tracked ID, all
 scenario settings including defaults, UTC start time and elapsed simulation
 seconds. C++ field names are JSON keys. Enums use their numeric values.

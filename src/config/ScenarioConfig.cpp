@@ -118,7 +118,16 @@ void PolicyConfig::validate() const {
     healthcare.validate();
 }
 
+void BirthConfig::validate() const {
+    probability("births.annualProbability", annualProbability);
+}
+
 void ScenarioConfig::validate() const {
+    births.validate();
+    if (births.enabled && !useHouseholds)
+        throw std::invalid_argument("Births require households");
+    if (childcare && !useHouseholds)
+        throw std::invalid_argument("Childcare requires households");
     mortality.validate();
     population.validate();
     employment.validate();

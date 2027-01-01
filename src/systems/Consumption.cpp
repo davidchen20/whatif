@@ -78,7 +78,7 @@ void settlePreparedConsumption(Person& p, MonthlyFlows& flows) {
                       + p.monthlyIncome.other;
     flows.purchasesReceived += expenses.housing + expenses.utilities + expenses.food + expenses.transportation
                             + expenses.healthcare + expenses.education + expenses.discretionary
-                            + expenses.unexpected;
+                            + expenses.unexpected + expenses.dependentCare;
     flows.loansIssued += borrowed;
     flows.loanRepayments += expenses.debtPayments;
 }

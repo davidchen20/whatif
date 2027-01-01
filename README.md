@@ -61,7 +61,23 @@ In **New experiment**, turn on **Model mortality** for both scenarios. The
 **Mortality** view tracks survivors and estates. Use
 `./build/whatif --mortality` to compare fixed membership with mortality.
 [Death timing and inheritance rules](docs/mortality.md) explain the assumptions.
-Births are excluded.
+
+### Model births
+
+In **New experiment**, enable **Model households** and **Model births**.
+Run the comparison and select **Births** for monthly arrivals, deaths,
+living population and child counts. Births and mortality can run independently.
+
+Use `./build/whatif --births` for fixed and births-only scenarios. Add
+`--mortality` to include mortality-only and combined scenarios. Set
+`--birth-probability 0.053` to specify an annual probability as a fraction.
+The [birth model and matched study](docs/births.md) explain the household proxy.
+
+### Model childcare
+
+Enable **Model households** and **Model childcare** to see monthly costs and
+subsidies in **Childcare**. Use `./build/whatif --childcare` to compare the same
+families with and without [age-specific dependent expenses](docs/childcare.md).
 
 ### Save and replay a comparison
 

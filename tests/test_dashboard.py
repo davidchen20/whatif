@@ -24,6 +24,12 @@ class DashboardTests(unittest.TestCase):
             simulate(10, 1, 42, 0, (20, -1, 1000, 1, 25))
         with self.assertRaisesRegex(RuntimeError, "healthcare settings"):
             simulate(10, 1, 42, 0, DEFAULTS, healthcare=("invalid",))
+        with self.assertRaisesRegex(RuntimeError, "Childcare requires households"):
+            simulate(10, 1, 42, 0, DEFAULTS, childcare=True)
+        with self.assertRaisesRegex(RuntimeError, "Births require households"):
+            simulate(10, 1, 42, 0, DEFAULTS, births=True)
+        with self.assertRaisesRegex(RuntimeError, "annualProbability"):
+            simulate(10, 1, 42, 0, DEFAULTS, households=True, births=True, annual_birth_probability=1.01)
 
     def test_matched_runs(self):
         base, person = simulate(25, 6, 42, 2, DEFAULTS)
@@ -49,6 +55,56 @@ class DashboardTests(unittest.TestCase):
         self.assertTrue((first.population + first.deaths.cumsum() == 300).all())
         self.assertGreater(first.deaths.sum(), 0)
         self.assertEqual(len(app.get("plotly_chart")), 8)
+        self.assertNotIn("Births", app.segmented_control[0].options)
+
+    def test_schema_four_replay(self):
+        with TemporaryDirectory() as folder:
+            root = Path(folder)
+            subprocess.run([RUNNER, "--bundle"], cwd=root, check=True, text=True,
+                           input="100 12 42 0 .2 0 1000 .01 25 1 0 0 0 65 0 0 1")
+            manifest = root / "bundle" / "experiment.json"
+            metadata = json.loads(manifest.read_text())
+            metadata["schema_version"] = 4
+            del metadata["scenarios"]["statistics"]["births"]
+            del metadata["scenarios"]["statistics"]["childcare"]
+            manifest.write_text(json.dumps(metadata))
+            result = subprocess.run([RUNNER.with_name("whatif"), "--replay", root / "bundle",
+                                     root / "replay"], check=True, capture_output=True, text=True)
+            self.assertIn("2 CSVs matched", result.stdout)
+            replay = json.loads((root / "replay" / "experiment.json").read_text())
+            self.assertFalse(replay["scenarios"]["statistics"]["births"]["enabled"])
+            self.assertFalse(replay["scenarios"]["statistics"]["childcare"])
+
+    def test_births(self):
+        app = AppTest.from_file(str(ANALYSIS / "dashboard.py"), default_timeout=20).run()
+        app.radio[0].set_value("New experiment").run()
+        next(t for t in app.toggle if t.label == "Model births").set_value(True).run()
+        for field in app.number_input:
+            if field.label == "People":
+                field.set_value(100)
+            elif field.label == "Months":
+                field.set_value(3)
+            elif field.label.startswith("Annual birth probability"):
+                field.set_value(100.)
+        app.button[0].click().run()
+        self.assertFalse(app.exception)
+        self.assertNotIn("Mortality", app.segmented_control[0].options)
+        app.segmented_control[0].set_value("Births").run()
+        self.assertFalse(app.exception)
+        self.assertIn("Children under 18", app.dataframe[0].value["Indicator"].values)
+        frames, tracked = app.session_state["run"][0]
+        first, second = frames.values()
+        self.assertTrue(first.births.equals(second.births))
+        self.assertGreater(first.births.sum(), 0)
+        self.assertEqual(first.deaths.sum(), 0)
+        self.assertTrue((first.population == 100 + first.births.cumsum()).all())
+        self.assertTrue(first.living_newborn_cohort.equals(first.births.cumsum()))
+        self.assertEqual(len(tracked["Baseline"]), 3)
+        next(t for t in app.toggle if t.label == "Model households").set_value(False).run()
+        self.assertNotIn("Model births", [t.label for t in app.toggle])
+        app.button[0].click().run()
+        self.assertFalse(app.exception)
+        self.assertNotIn("Births", app.segmented_control[0].options)
 
     def test_interval(self):
         frame = pd.DataFrame({"month": [1, 1, 1, 2], "value": [1, 2, 3, 7]})
@@ -63,10 +119,18 @@ class DashboardTests(unittest.TestCase):
         for control in app.number_input:
             if control.label in ("People", "Months", "Seed pairs"):
                 control.set_value({"People": 100, "Months": 12, "Seed pairs": 3}[control.label])
+        for control in app.toggle:
+            if control.label in ("Model births", "Model mortality", "Model childcare"):
+                control.set_value(True)
         app.button[0].click().run()
         self.assertFalse(app.exception)
         self.assertEqual(len(app.get("plotly_chart")), 4)
         self.assertEqual(app.session_state["run"][3], 3)
+        app.segmented_control[0].set_value("Childcare").run()
+        self.assertFalse(app.exception)
+        self.assertEqual(len(app.get("plotly_chart")), 4)
+        for frame in app.session_state["run"][0][0].values():
+            self.assertGreater(frame.school_expenses.sum(), 0)
         with ZipFile(BytesIO(app.session_state["bundle"])) as archive, TemporaryDirectory() as folder:
             root = Path(folder)
             archive.extractall(root / "original")
@@ -74,7 +138,11 @@ class DashboardTests(unittest.TestCase):
             self.assertEqual(len(manifests), 6)
             for path in manifests:
                 metadata = json.loads(path.read_text())
-                self.assertEqual(metadata["schema_version"], 4)
+                self.assertEqual(metadata["schema_version"], 6)
+                self.assertTrue(metadata["scenarios"]["statistics"]["childcare"])
+                births = metadata["scenarios"]["statistics"]["births"]
+                self.assertTrue(births["enabled"])
+                self.assertAlmostEqual(births["annualProbability"], 0.053)
                 self.assertEqual(metadata["months"], 12)
                 self.assertEqual(metadata["population"], 100)
                 self.assertEqual(metadata["seed"], int(path.parent.name.split("-")[1]))

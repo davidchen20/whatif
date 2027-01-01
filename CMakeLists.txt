@@ -23,6 +23,7 @@ add_library(whatif_core
     src/generators/HouseholdGenerator.cpp
     src/systems/HealthcareSystem.cpp
     src/systems/HouseholdSystem.cpp
+    src/systems/BirthSystem.cpp
     src/systems/MortalitySystem.cpp
     src/systems/Consumption.cpp
     src/systems/PersonalFinanceSystem.cpp
@@ -47,7 +48,7 @@ target_link_libraries(whatif_dashboard PRIVATE whatif_core)
 
 include(CTest)
 if(BUILD_TESTING)
-    foreach(test_name mortality validation keyed_random accounting healthcare payroll tax household_system households household_config population consumption employment education shocks statistics experiment)
+    foreach(test_name childcare births child_age mortality validation keyed_random accounting healthcare payroll tax household_system households household_config population consumption employment education shocks statistics experiment)
         add_executable(${test_name}_tests tests/${test_name}.cpp)
         target_link_libraries(${test_name}_tests PRIVATE whatif_core)
         add_test(NAME ${test_name} COMMAND ${test_name}_tests)

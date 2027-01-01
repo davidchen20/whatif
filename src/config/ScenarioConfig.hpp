@@ -1,5 +1,6 @@
 #pragma once
 
+#include "config/BirthConfig.hpp"
 #include "config/EducationConfig.hpp"
 #include "config/EmploymentConfig.hpp"
 #include "config/MortalityConfig.hpp"
@@ -19,5 +20,7 @@ struct ScenarioConfig {
     HouseholdConfig households;
     bool useHouseholds = false;
     MortalityConfig mortality;
+    BirthConfig births;
+    bool childcare = false;
     void validate() const;
 };

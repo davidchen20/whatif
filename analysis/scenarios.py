@@ -8,12 +8,16 @@ from scipy.stats import t
 ROOT = Path(__file__).resolve().parents[1]
 RUNNER = ROOT / "build" / "whatif_dashboard"
 DEFAULTS = (20, 0, 1000, 1, 25)
+DEFAULT_ANNUAL_BIRTH_PROBABILITY = 0.053
 
 
 def simulate(population, months, seed, person, settings, households=False, progressive=False, payroll=False,
-             healthcare=(0, 65, 0., 0.), archive=None, label="run", mortality=False):
+             healthcare=(0, 65, 0., 0.), archive=None, label="run", mortality=False,
+             births=False, annual_birth_probability=DEFAULT_ANNUAL_BIRTH_PROBABILITY, childcare=False):
     tax, ubi, benefit, loss, retirement = settings
-    params = (population, months, seed, person, tax / 100, ubi, benefit, loss / 100, retirement, int(households), int(progressive), int(payroll), *healthcare, int(mortality))
+    params = (population, months, seed, person, tax / 100, ubi, benefit, loss / 100, retirement,
+              int(households), int(progressive), int(payroll), *healthcare, int(mortality),
+              int(births), annual_birth_probability, int(childcare))
     with TemporaryDirectory() as folder:
         result = subprocess.run([RUNNER, "--bundle"], input=" ".join(map(str, params)), text=True,
                                 cwd=folder, capture_output=True, timeout=180)

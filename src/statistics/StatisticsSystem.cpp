@@ -37,6 +37,14 @@ MonthlyStatistics StatisticsSystem::collect(const std::vector<Person>& populatio
     s.month = month;
     s.population = std::count_if(population.begin(), population.end(), [](const auto& p) { return p.alive(); });
     s.mortalityEnabled = flows.mortalityEnabled;
+    s.childcareEnabled = flows.childcareEnabled;
+    s.childcare = flows.childcare;
+    s.schoolExpenses = flows.schoolExpenses;
+    s.otherCare = flows.otherCare;
+    s.childcareSubsidy = flows.childcareSubsidy;
+    s.birthsEnabled = flows.birthsEnabled;
+    s.births = flows.births;
+    s.newBorrowing = flows.loansIssued;
     s.deaths = flows.deaths;
     s.estateRepayments = flows.estateRepayments;
     s.debtWrittenOff = flows.debtWrittenOff;
@@ -86,6 +94,8 @@ MonthlyStatistics StatisticsSystem::collect(const std::vector<Person>& populatio
     int borrowers = 0, negativeNetWorth = 0, shortfalls = 0;
     for (const Person& p : population) {
         if (!p.alive()) continue;
+        s.children += p.age < 18;
+        s.livingNewbornCohort += p.birthMonth > 0;
         if (p.isEmployed()) ++s.employed;
         if (p.employmentStatus == EmploymentStatus::Unemployed) ++s.unemployed;
         if (p.employmentStatus == EmploymentStatus::Retired) ++s.retired;

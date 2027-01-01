@@ -1,6 +1,7 @@
 #include "Simulation.hpp"
 #include "KeyedRandom.hpp"
 #include "systems/MortalitySystem.hpp"
+#include "systems/BirthSystem.hpp"
 #include "systems/HealthcareSystem.hpp"
 #include "systems/SocialSecuritySystem.hpp"
 #include "generators/HouseholdGenerator.hpp"
@@ -16,7 +17,11 @@
 void Simulation::initializePopulation(int populationSize, unsigned int seed,
             const PopulationConfig& populationConfig, const EmploymentConfig& employmentConfig,
             const EducationConfig& educationConfig, const FinancialShockConfig& shockConfig,
-            std::optional<HouseholdConfig> households, const MortalityConfig& mortalityConfig) {
+            std::optional<HouseholdConfig> households, const MortalityConfig& mortalityConfig,
+            const BirthConfig& birthConfig, bool enableChildcare) {
+    if (enableChildcare && !households) throw std::invalid_argument("Childcare requires households");
+    birthConfig.validate();
+    if (birthConfig.enabled && !households) throw std::invalid_argument("Births require households");
     mortalityConfig.validate();
     shockConfig.validate();
     educationConfig.validate();
@@ -35,6 +40,8 @@ void Simulation::initializePopulation(int populationSize, unsigned int seed,
         links.clear();
     }
     mortality = mortalityConfig;
+    births = birthConfig;
+    childcare = enableChildcare;
     education = educationConfig;
     shocks = shockConfig;
     employment = employmentConfig;
@@ -58,15 +65,19 @@ void Simulation::step() {
     FiscalSystem::beginMonth(government);
 
     flows = {};
+    flows.childcareEnabled = childcare;
     for (Person& p : population) {
         if (!p.alive()) continue;
-        // Keep the settled age visible until the next year's first step.
-        if (currentMonth > 0 && currentMonth % 12 == 0) {
+        // Opening residents keep January birthdays. Later arrivals age on their anniversary.
+        const int elapsed = currentMonth + 1 - (p.birthMonth ? p.birthMonth : 1);
+        if (elapsed > 0 && elapsed % 12 == 0) {
             ++p.age;
             if (p.age == 5) EducationSystem::initializeStudent(p);
         }
     }
     MortalitySystem::settle(population, homes, links, mortality, rng, currentMonth + 1, flows);
+    if (births.enabled)
+        BirthSystem::settle(population, homes, links, births, householdConfig->support, rng, currentMonth + 1, flows);
     government.unclaimedEstates = flows.unclaimedEstates;
     for (Person& p : population) {
         if (!p.alive()) continue;
@@ -95,6 +106,7 @@ void Simulation::step() {
             HealthcareSystem::apply(p, policy.healthcare, flows);
             settlePreparedConsumption(p, flows);
         }
+    government.childcareSubsidy = flows.childcareSubsidy;
     government.publicCare = flows.publicCare;
     government.healthcareExpenditure = flows.publicHealthcare;
 

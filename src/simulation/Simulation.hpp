@@ -26,6 +26,8 @@ class Simulation {
         EducationConfig education;
         FinancialShockConfig shocks;
         MortalityConfig mortality;
+        BirthConfig births;
+        bool childcare = false;
         LivingCosts costs;
         MonthlyFlows flows;
         unsigned populationSeed = 0;
@@ -44,7 +46,8 @@ class Simulation {
             const PopulationConfig& populationConfig = {}, const EmploymentConfig& employmentConfig = {},
             const EducationConfig& educationConfig = {}, const FinancialShockConfig& shockConfig = {},
             std::optional<HouseholdConfig> households = std::nullopt,
-            const MortalityConfig& mortalityConfig = {});
+            const MortalityConfig& mortalityConfig = {}, const BirthConfig& birthConfig = {},
+            bool enableChildcare = false);
         void updatePolicy(const PolicyConfig& policy);
         void step();
         void run(int months);

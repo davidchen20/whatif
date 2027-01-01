@@ -71,6 +71,8 @@ int main() {
     // Export only explicit settings, including collections that replace defaults.
     ScenarioConfig custom;
     custom.useHouseholds = true;
+    custom.births = {true, .7};
+    custom.childcare = true;
     custom.employment.transitionsByAge = {{16, {.1, .03, .02, 0}}, {65, {0, 0, .01, .1}}};
     custom.population.participationByAge = {{16, .4}, {25, .8}};
     custom.households.composition.householdTypeDistribution = {{HouseholdType::Couple, 1}};

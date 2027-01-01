@@ -1,5 +1,6 @@
 // Run one scenario in a private working directory supplied by the dashboard.
 #include "simulation/Experiment.hpp"
+#include "statistics/StatisticsCsv.hpp"
 #include <fstream>
 #include <iostream>
 #include <string_view>
@@ -7,7 +8,8 @@
 
 int main(int argc, char** argv) try {
     const bool bundle = argc == 2 && std::string_view(argv[1]) == "--bundle";
-    if (argc != 1 && !bundle) throw std::invalid_argument("Usage: whatif_dashboard [--bundle]");
+    const bool study = argc == 2 && std::string_view(argv[1]) == "--study";
+    if (argc != 1 && !bundle && !study) throw std::invalid_argument("Usage: whatif_dashboard [--bundle|--study]");
     int population, months, track;
     long long seed;
     PolicyConfig policy;
@@ -40,9 +42,13 @@ int main(int argc, char** argv) try {
     }
     bool mortality = false;
     if (hasOption() && !(std::cin >> mortality)) throw std::invalid_argument("Invalid mortality setting");
+    ScenarioConfig config;
+    if (hasOption() && !(std::cin >> config.births.enabled >> config.births.annualProbability))
+        throw std::invalid_argument("Invalid birth settings");
+    if (hasOption() && !(std::cin >> config.childcare))
+        throw std::invalid_argument("Invalid childcare setting");
     if (hasOption()) throw std::invalid_argument("Unexpected dashboard settings");
     Experiment experiment(population, seed, months, track);
-    ScenarioConfig config;
     if (mortality) config.mortality = MortalityConfig::ssa2023();
     config.policy = policy;
     config.employment = jobs;
@@ -52,7 +58,7 @@ int main(int argc, char** argv) try {
     if (bundle) {
         experiment.exportBundle("bundle");
     } else {
-        experiment.exportResults();
+        writeStatisticsCsv("statistics.csv", experiment.results("statistics"), study);
         std::ofstream person;
         person.exceptions(std::ios::badbit | std::ios::failbit);
         person.open("person.csv");

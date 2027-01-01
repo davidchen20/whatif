@@ -6,6 +6,7 @@
 #include <vector>
 
 void FiscalSystem::beginMonth(Government& government) {
+    government.childcareSubsidy = 0;
     government.unclaimedEstates = government.publicCare = 0;
     government.incomeTaxRevenue = 0.0;
     government.socialSecurityRevenue = government.medicareRevenue = government.employerPayroll = 0;

@@ -6,7 +6,7 @@ import pandas as pd
 import plotly.graph_objects as go
 import streamlit as st
 
-from scenarios import DEFAULTS, RUNNER, interval, saved, simulate
+from scenarios import DEFAULT_ANNUAL_BIRTH_PROBABILITY, DEFAULTS, RUNNER, interval, saved, simulate
 
 st.set_page_config(page_title="WhatIf · Scenario explorer", layout="wide", page_icon="📊")
 st.markdown("""<style>
@@ -21,7 +21,8 @@ COLORS = ["#087e79", "#c75a29"]
 RATES = {"household_essentials_shortfall_rate", "adult_shortfall_after_support_rate",
          "share_negative_net_worth", "adult_essentials_shortfall_rate",
          "unemployment_rate", "labor_force_participation_rate", "savings_rate", "share_in_debt"}
-COUNTS = {"deaths", "covered_people", "beneficiaries", "households", "mean_household_size", "population", "employed", "unemployed", "outside_labor_force", "retired", "students", "age"}
+COUNTS = {"births", "children", "living_newborn_cohort", "deaths", "covered_people", "beneficiaries", "households", "mean_household_size",
+          "population", "employed", "unemployed", "outside_labor_force", "retired", "students", "age"}
 VIEWS = {
     "Overview": ["median_net_worth", "unemployment_rate", "gini_coefficient", "government_debt"],
     "Households": ["household_essentials_shortfall_rate", "median_household_net_worth",
@@ -38,6 +39,8 @@ VIEWS = {
     "Payroll": ["social_security_revenue", "social_security_expenditure", "social_security_balance",
                 "beneficiaries", "medicare_revenue", "employer_payroll", "income_tax_revenue", "tax_revenue"],
     "Education": ["students", "population"],
+    "Childcare": ["childcare", "school_expenses", "other_care", "childcare_subsidy"],
+    "Births": ["births", "deaths", "population", "children", "living_newborn_cohort", "mean_household_size"],
     "Mortality": ["population", "deaths", "inheritance", "estate_repayments",
                   "debt_written_off", "unclaimed_estates", "estate_asset_sales", "public_care"],
     "Person": ["net_worth", "debt", "income", "spending", "housing_contribution", "net_support", "net_joint_transfer", "savings", "taxes", "employee_payroll_tax", "social_security_benefit", "public_healthcare", "out_of_pocket_healthcare", "healthcare_wage_tax", "transfers", "unexpected_expenses", "debt_payments", "age"],
@@ -45,6 +48,8 @@ VIEWS = {
 
 
 HOUSEHOLD_LABELS = {
+    "children": "Children under 18",
+    "living_newborn_cohort": "Living people born during the run",
     "covered_people": "People with public coverage",
     "public_healthcare": "Public healthcare spending",
     "out_of_pocket_healthcare": "Out-of-pocket healthcare",
@@ -146,12 +151,26 @@ def run_controls():
                                 "Turn off to use the original individual model.")
     mortality = st.toggle("Model mortality", value=False,
                           help="Use the same age-based death draws in both runs. Uses the SSA 2023 "
-                               "period table with equal weighting by sex. Births are excluded.")
+                               "period table with equal weighting by sex.")
+    births = households and st.toggle("Model births", value=False,
+                                      help="Both scenarios use one monthly draw per household with "
+                                           "an adult aged 18–44. Each successful draw adds one child.")
+    childcare = households and st.toggle("Model childcare", value=False,
+                                         help="Include age-specific care and school expenses and childcare "
+                                              "subsidies in both scenarios.")
+    birth_probability = DEFAULT_ANNUAL_BIRTH_PROBABILITY
+    if births:
+        birth_probability = st.number_input("Annual birth probability per eligible household (%)",
+                                            0., 100., birth_probability * 100, .1,
+                                            help="A household-level proxy. A value of 100% makes every "
+                                                 "eligible monthly draw succeed.") / 100
     population = st.number_input("People", 1, 100000, 10000)
     months = st.number_input("Months", 1, 600, 120)
     seed = st.number_input("Starting seed", 0, 2**32 - 51, 42)
     count = st.number_input("Seed pairs", 1, 50, 1)
-    person = st.number_input("Track person ID", 0, population - 1, 0)
+    person = st.number_input("Track person ID", 0, population - 1, 0,
+                             help="Choose someone in the starting population. Children born during "
+                                  "a run are included in population statistics.")
     st.markdown("**Alternative policy & economy**")
     tax_mode = st.selectbox("Income tax model", [
         "Flat in both", "US federal 2026 in alternative", "US federal 2026 in both"])
@@ -193,11 +212,14 @@ def run_controls():
                         payroll = payroll_mode == "Both scenarios" or (index == 1 and payroll_mode == "Alternative only")
                         runs.append(simulate(population, months, seed+i, person, config,
                                              households=households, progressive=progressive, payroll=payroll,
-                                             healthcare=care[index], archive=archive, label=name, mortality=mortality))
+                                             healthcare=care[index], archive=archive, label=name, mortality=mortality,
+                                             births=births, annual_birth_probability=birth_probability,
+                                             childcare=childcare))
                     for j in range(2):
                         groups[j][name] = pd.concat([pair[j] for pair in runs], ignore_index=True)
             st.session_state.bundle = bundle.getvalue()
-            st.session_state.run = (groups, person, seed, count, settings, population, months, tax_mode, payroll_mode, care)
+            st.session_state.run = (groups, person, seed, count, settings, population, months, tax_mode,
+                                    payroll_mode, care, mortality, birth_probability if births else None, childcare)
         except (RuntimeError, OSError, subprocess.TimeoutExpired) as error:
             st.error(str(error))
         finally:
@@ -244,13 +266,17 @@ if live:
     if "run" not in st.session_state:
         st.info("Set the experiment parameters in the sidebar and click Run comparison.")
         st.stop()
-    groups, person, seed, count, settings, population, months, tax_mode, payroll_mode, care = st.session_state.run
+    (groups, person, seed, count, settings, population, months, tax_mode, payroll_mode,
+     care, mortality, birth_probability, childcare) = st.session_state.run
     frames = groups[0]
     tax, ubi, benefit, loss, retirement = settings
     tax_summary = f"Flat tax 20% vs {tax}%" if tax_mode == "Flat in both" else tax_mode
     st.caption(f"Last run · {population:,} people · {months} months · {count} seed pair(s) starting at {seed}  "
                f"· {tax_summary} · Payroll {payroll_mode} · Alternative ${ubi:,} UBI, ${benefit:,} benefit, {loss:g}% job loss, {retirement} retirement years")
     st.caption(f"Healthcare · Baseline {care_summary(care[0])} · Alternative {care_summary(care[1])}")
+    birth_summary = "Off" if birth_probability is None else f"{birth_probability:.2%} annually per eligible household"
+    st.caption(f"Mortality {'On' if mortality else 'Off'} · Births {birth_summary} "
+               f"· Childcare {'On' if childcare else 'Off'}")
 else:
     st.caption("Monthly simulation results · Select New experiment in the sidebar to test a policy.")
 
@@ -264,10 +290,12 @@ elif live:
     st.caption("Individual model · Enable Model households and rerun for shared finances.")
 
 views = [v for v in VIEWS if (live or v != "Person") and (v != "Households" or modes == {True})]
-if not all("deaths" in df for df in frames.values()):
+if not all("childcare" in df for df in frames.values()):
+    views.remove("Childcare")
+if not all("births" in df for df in frames.values()):
+    views.remove("Births")
+if not all("estate_repayments" in df for df in frames.values()):
     views.remove("Mortality")
-else:
-    st.caption("Mortality enabled · Population counts survivors. Births are excluded.")
 if not all("social_security_revenue" in df for df in frames.values()) or (live and payroll_mode == "Off"):
     views.remove("Payroll")
 if not all("public_healthcare" in df for df in frames.values()):
@@ -284,6 +312,12 @@ common = set.intersection(*(set(df.columns) for df in frames.values()))
 metrics = [m for m in VIEWS[view] if m in common]
 if view == "Overview" and len(metrics) < 4:
     metrics = [m for m in ["total_savings", "total_debt", "employed", "government_debt"] if m in common]
+if view == "Childcare":
+    st.caption("Monthly totals cover all children. Childcare is shown before subsidies. "
+               "The government pays the subsidy toward that bill. Prices are illustrative.")
+if view == "Births":
+    st.caption("Births and deaths are monthly counts. Population includes everyone alive at month end. "
+               "Children born during a run enter household expenses in their birth month.")
 if view == "Mortality":
     st.caption("Deaths and estate amounts are monthly. Unclaimed estates go to the treasury. "
                "Public care covers dependent shortfalls when no adult remains in a household.")
@@ -301,7 +335,7 @@ if view == "Person" and payroll_mode == "Off":
     metrics = [m for m in metrics if m not in {"employee_payroll_tax", "social_security_benefit"}]
 if view == "Households":
     st.caption("A household falls short when combined after-tax income cannot cover housing, utilities, "
-               "food, transportation and healthcare. Each household counts once. Net worth includes joint balances.")
+               "food, transportation, healthcare and net dependent expenses. Each household counts once. Net worth includes joint balances.")
     st.caption("The two adult rates compare assigned essentials with income before and after net support. "
                "They exclude joint withdrawals and loans. Housing costs avoided compare actual charges with "
                "separate housing for each adult at their current living standard.")
@@ -311,7 +345,7 @@ if view == "Person" and "net_support" in common:
 if view == "Wealth":
     if "adult_median_net_worth" in common:
         st.caption("Adults are 18+. Negative net worth covers all ages. Essentials include housing, utilities, food, "
-                   "transportation and healthcare. Income includes transfers and excludes taxes.")
+                   "transportation, healthcare and net dependent expenses. Income includes transfers and excludes taxes.")
     else:
         st.info("Select newer exports or run a new experiment to see the adult and hardship indicators.")
 if not metrics:

@@ -9,14 +9,29 @@
 namespace fs = std::filesystem;
 
 namespace {
-Experiment example(bool healthcare, bool mortality) {
+Experiment example(bool healthcare, bool mortality, BirthConfig births, bool childcare) {
     Experiment experiment(10000, 42, healthcare ? 12 : 120);
     ScenarioConfig baseline;
-    if (mortality) {
+    if (mortality || births.enabled || childcare) {
         baseline.useHouseholds = true;
         experiment.addScenario("fixed", baseline);
-        baseline.mortality = MortalityConfig::ssa2023();
-        experiment.addScenario("mortality", baseline);
+        if (births.enabled) {
+            baseline.births = births;
+            experiment.addScenario("births", baseline);
+        }
+        if (mortality) {
+            baseline.mortality = MortalityConfig::ssa2023();
+            baseline.births.enabled = false;
+            experiment.addScenario("mortality", baseline);
+            if (births.enabled) {
+                baseline.births = births;
+                experiment.addScenario("combined", baseline);
+            }
+        }
+        if (childcare) {
+            baseline.childcare = true;
+            experiment.addScenario("childcare", baseline);
+        }
     } else if (healthcare) {
         baseline.useHouseholds = true;
         baseline.policy.tax.model = IncomeTaxModel::Federal2026;
@@ -88,18 +103,33 @@ int main(int argc, char** argv) try {
         std::cout << "Replay saved in " << output << '\n';
         return matched ? 0 : 2;
     }
-    const bool healthcare = option == "--healthcare";
-    const bool mortality = option == "--mortality";
-    const int index = healthcare || mortality ? 2 : 1;
+    bool healthcare = false, mortality = false, childcare = false;
+    BirthConfig births;
+    int index = 1;
+    while (index < argc) {
+        const std::string_view flag = argv[index];
+        if (flag == "--healthcare") healthcare = true;
+        else if (flag == "--mortality") mortality = true;
+        else if (flag == "--childcare") childcare = true;
+        else if (flag == "--births") births.enabled = true;
+        else if (flag == "--birth-probability" && index + 1 < argc) {
+            const std::string value = argv[++index];
+            std::size_t used;
+            births = {true, std::stod(value, &used)};
+            if (used != value.size()) throw std::invalid_argument("Invalid birth probability");
+        } else break;
+        ++index;
+    }
     const bool custom = argc == index + 2 && std::string_view(argv[index]) == "--output";
-    if (!custom && argc != index)
-        throw std::invalid_argument("Usage: whatif [--healthcare|--mortality] [--output DIR] | --replay SOURCE [DIR]");
+    if ((!custom && argc != index) || (healthcare && (mortality || births.enabled || childcare)))
+        throw std::invalid_argument("Usage: whatif [--healthcare | [--mortality] [--births] "
+                                    "[--birth-probability P] [--childcare]] [--output DIR] | --replay SOURCE [DIR]");
     const auto output = custom ? fs::path(argv[index + 1]) : freshPath();
     if (fs::exists(output)) throw std::invalid_argument("Output directory already exists");
-    auto experiment = example(healthcare, mortality);
+    auto experiment = example(healthcare, mortality, births, childcare);
     experiment.run();
     experiment.exportBundle(output);
-    if (!custom && !mortality) experiment.exportResults("results");
+    if (!custom && !mortality && !births.enabled && !childcare) experiment.exportResults("results");
     std::cout << "Experiment saved in " << output << '\n';
 } catch (const std::exception& error) {
     std::cerr << error.what() << '\n';

@@ -1,6 +1,10 @@
 #pragma once
 
 struct MonthlyStatistics {
+    bool childcareEnabled = false;
+    double childcare = 0, schoolExpenses = 0, otherCare = 0, childcareSubsidy = 0;
+    bool birthsEnabled = false;
+    int births = 0;
     bool mortalityEnabled = false;
     int deaths = 0;
     double estateRepayments = 0, debtWrittenOff = 0, inherited = 0;
@@ -33,6 +37,8 @@ struct MonthlyStatistics {
     int beneficiaries = 0;
     double taxRevenue = 0.0;
 
+    int children = 0, livingNewbornCohort = 0;
+    double newBorrowing = 0;
     int population = 0;
     int students = 0;
     double unemploymentRate = 0;

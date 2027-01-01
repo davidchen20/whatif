@@ -39,14 +39,15 @@ struct IndividualExpenses {
     double debtPayments = 0.0;
     double taxes = 0.0;
     double unexpected = 0.0;
+    double dependentCare = 0; // Net of direct provider subsidies.
 
     double essentials() const {
-        return housing + utilities + food + transportation + healthcare;
+        return housing + utilities + food + transportation + healthcare + dependentCare;
     }
 
     double total() const {
         return housing + utilities + food + transportation + healthcare
-             + education + discretionary + debtPayments + taxes + unexpected;
+             + education + discretionary + debtPayments + taxes + unexpected + dependentCare;
     }
 };
 
@@ -70,6 +71,7 @@ struct BehavioralCharacteristics {
 
 struct Person {
     int id = -1;
+    int birthMonth = 0; // One-based for births during a run, zero for the opening cohort.
     int deathMonth = 0;
     bool alive() const { return deathMonth == 0; }
     bool publicCare = false;

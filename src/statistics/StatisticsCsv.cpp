@@ -3,7 +3,7 @@
 #include <iomanip>
 
 void writeStatisticsCsv(const std::filesystem::path& filename,
-                        const std::vector<MonthlyStatistics>& history) {
+                        const std::vector<MonthlyStatistics>& history, bool study) {
     std::ofstream file;
     file.exceptions(std::ios::failbit | std::ios::badbit);
     file.open(filename);
@@ -26,9 +26,15 @@ void writeStatisticsCsv(const std::filesystem::path& filename,
             "social_security_expenditure,beneficiaries,social_security_balance,"
             "covered_people,public_healthcare,out_of_pocket_healthcare,healthcare_wage_tax,"
             "healthcare_funding_balance,total_healthcare";
+    const bool childcare = !history.empty() && history.front().childcareEnabled;
+    const bool births = !history.empty() && history.front().birthsEnabled;
     const bool mortality = !history.empty() && history.front().mortalityEnabled;
+    if (births || study) file << ",births";
+    if (births || study) file << ",children,living_newborn_cohort,new_borrowing";
+    if (births || study || mortality) file << ",deaths";
     if (mortality)
-        file << ",deaths,estate_repayments,debt_written_off,inheritance,unclaimed_estates,estate_asset_sales,public_care";
+        file << ",estate_repayments,debt_written_off,inheritance,unclaimed_estates,estate_asset_sales,public_care";
+    if (childcare) file << ",childcare,school_expenses,other_care,childcare_subsidy";
     file << '\n';
 
     for (const auto& row : history) {
@@ -57,10 +63,17 @@ void writeStatisticsCsv(const std::filesystem::path& filename,
              << ',' << row.outOfPocketHealthcare << ',' << row.healthcareWageTax
              << ',' << row.medicareRevenue + row.healthcareWageTax - row.healthcareExpenditure
              << ',' << row.healthcareExpenditure + row.outOfPocketHealthcare;
+        if (births || study) file << ',' << row.births;
+        if (births || study)
+            file << ',' << row.children << ',' << row.livingNewbornCohort << ',' << row.newBorrowing;
+        if (births || study || mortality) file << ',' << row.deaths;
         if (mortality)
-            file << ',' << row.deaths << ',' << row.estateRepayments << ',' << row.debtWrittenOff
+            file << ',' << row.estateRepayments << ',' << row.debtWrittenOff
                  << ',' << row.inherited << ',' << row.unclaimedEstates << ',' << row.estateAssetSales
                  << ',' << row.publicCare;
+        if (childcare)
+            file << ',' << row.childcare << ',' << row.schoolExpenses
+                 << ',' << row.otherCare << ',' << row.childcareSubsidy;
         file << '\n';
     }
     file.close();

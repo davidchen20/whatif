@@ -13,6 +13,7 @@ struct Government {
     double employerPayroll = 0; // Already included in the two revenue totals
 
     double healthcareWageTax = 0;
+    double childcareSubsidy = 0;
     double healthcareExpenditure = 0;
     double socialSecurityExpenditure = 0;
     int beneficiaries = 0;
@@ -25,7 +26,7 @@ struct Government {
     }
 
     double totalExpenditure() const {
-        return publicCare + unemploymentExpenditure + ubiExpenditure + socialSecurityExpenditure + healthcareExpenditure;
+        return publicCare + unemploymentExpenditure + ubiExpenditure + socialSecurityExpenditure + healthcareExpenditure + childcareSubsidy;
     }
 
     double budgetBalance() const {

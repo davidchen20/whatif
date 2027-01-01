@@ -99,7 +99,12 @@ void MortalitySystem::settle(std::vector<Person>& people, std::vector<Household>
     // Select everyone before distributing any estate. Same-month decedents cannot inherit.
     std::vector<int> deaths;
     for (auto& p : people) {
-        if (p.alive() && rng.uniform(p.id, RandomEvent::Mortality) < config.monthlyProbability(p.age)) {
+        if (!p.alive()) continue;
+        double risk = config.monthlyProbability(p.age);
+        // Births follow mortality, leaving eleven draws before the first birthday.
+        if (p.birthMonth && p.age == 0 && risk < 1)
+            risk = -std::expm1(std::log1p(-config.annualProbability.front()) / 11);
+        if (rng.uniform(p.id, RandomEvent::Mortality) < risk) {
             p.deathMonth = month;
             deaths.push_back(p.id);
         }
@@ -130,10 +135,11 @@ void MortalitySystem::settle(std::vector<Person>& people, std::vector<Household>
         flows.estateAssetSales += p.assets;
         distribute(p.savings + p.assets, p.debt, heirs[id], people, flows);
         // Keep the permanent slot and death age without stale earnings or expenses.
-        int age = p.age;
+        const int age = p.age, birthMonth = p.birthMonth;
         p = Person{};
         p.id = id;
         p.age = age;
+        p.birthMonth = birthMonth;
         p.deathMonth = month;
     }
     std::erase_if(links, [&](const auto& link) {

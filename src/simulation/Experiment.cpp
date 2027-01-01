@@ -73,7 +73,8 @@ void Experiment::run(const Observer& observe) {
         Simulation sim(config.costs);
         sim.initializePopulation(populationSize, seed, config.population, config.employment,
                                  config.education, config.shocks,
-                                 config.useHouseholds ? std::optional{config.households} : std::nullopt, config.mortality);
+                                 config.useHouseholds ? std::optional{config.households} : std::nullopt, config.mortality,
+                                 config.births, config.childcare);
         sim.updatePolicy(config.policy);
         std::ostringstream trace;
         if (trackedPerson) traceHeader(trace, config.useHouseholds);
