@@ -321,3 +321,33 @@ income tax, payroll taxes, Social Security and no UBI. The reference pays
 80% of modeled medical costs from age 65. The alternative pays 100% for
 everyone and adds a 3% employee wage tax. Differences reflect both the
 coverage change and its financing.
+
+### Ask this experiment
+
+Install the dependencies in `analysis/requirements.txt` and set an API key
+in the dashboard server's environment before starting Streamlit.
+
+- Set `GEMINI_API_KEY` to use Gemini. The default is `gemini-3.5-flash-lite`,
+  which Google lists on its [free tier](https://aistudio.google.com/docs/pricing#gemini-3.5-flash-lite).
+  Set `WHATIF_GEMINI_MODEL` to choose another Gemini model with function calling.
+- Set `OPENAI_API_KEY` to use OpenAI. Set `WHATIF_ASSISTANT_MODEL` to override
+  the default `gpt-5.4-mini` with another Responses API model with function calling.
+
+If both keys are set, the dashboard uses Gemini. A failed Gemini request stays
+with Gemini. Quotas and billing depend on the project associated with the key.
+
+Open **Ask this experiment** above the charts. Try “How did the household
+essentials shortfall rate change by month 120?” The panel displays the monthly
+summaries and source files used for the answer. Live comparisons use matched
+seeds and report 95% intervals when there are at least two pairs. Saved CSV
+comparisons are descriptive, and saved exports have no verified run settings.
+
+Each question is independent. The dashboard sends the question, queried monthly
+summaries, and available scenario settings to the selected provider. The assistant
+can access aggregate indicators shown in the dashboard.
+
+For “Who benefited most?”, run a new comparison. The assistant can query
+the same **Who is better off?** analysis shown below the charts. It can rank
+starting employment groups by mean change in personal net worth or by the
+share gaining more than $100. To isolate UBI, keep the other policy settings
+the same in both scenarios.

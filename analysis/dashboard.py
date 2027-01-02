@@ -1,3 +1,5 @@
+import json
+import os
 import subprocess
 from io import BytesIO
 from zipfile import ZIP_DEFLATED, ZipFile
@@ -6,6 +8,7 @@ import pandas as pd
 import plotly.graph_objects as go
 import streamlit as st
 
+from experiment_assistant import ExperimentData, answer_question
 from scenarios import DEFAULT_ANNUAL_BIRTH_PROBABILITY, DEFAULTS, RUNNER, group_effects, interval, paired_interval, saved, simulate
 
 st.set_page_config(page_title="WhatIf · Scenario explorer", layout="wide", page_icon="📊")
@@ -236,6 +239,7 @@ def run_controls():
                                              emigration_probability=emigration_probability, include_snapshot=True))
                     for j in range(3):
                         groups[j][name] = pd.concat([pair[j] for pair in runs], ignore_index=True)
+            st.session_state.pop("experiment_answer", None)
             st.session_state.bundle = bundle.getvalue()
             st.session_state.run = (groups, person, seed, count, settings, population, months, tax_mode,
                                     payroll_mode, care, mortality, birth_probability if births else None, childcare, moves)
@@ -263,6 +267,7 @@ with st.sidebar:
         second = st.selectbox("Compare with", [None, *others], index=default,
                               format_func=lambda f: f.name if f else "No comparison")
         frames = {}
+        saved_sources = {}
         for path in filter(None, [first, second]):
             try:
                 data = pd.read_csv(path)
@@ -272,6 +277,7 @@ with st.sidebar:
                         "household_ubi": "Household UBI", "medicare": "Medicare-style",
                         "universal_healthcare": "Universal + 3% wage tax"}.get(path.stem, path.stem)
                 frames[name] = data
+                saved_sources[name] = path
             except (OSError, ValueError) as error:
                 st.error(f"{path.name} · {error}")
                 st.stop()
@@ -298,6 +304,82 @@ if live:
                f"· Childcare {'On' if childcare else 'Off'} · Independent living {'On' if moves else 'Off'}")
 else:
     st.caption("Monthly simulation results · Select New experiment in the sidebar to test a policy.")
+
+with st.expander("Ask this experiment"):
+    gemini_key = os.getenv("GEMINI_API_KEY")
+    provider = "Gemini" if gemini_key else "OpenAI"
+    api_key = gemini_key or os.getenv("OPENAI_API_KEY")
+    if not api_key:
+        st.info("Set GEMINI_API_KEY or OPENAI_API_KEY on the dashboard server to enable questions.")
+    else:
+        scope = ("live",) if live else tuple(
+            (path.name, path.stat().st_mtime_ns) for path in saved_sources.values()
+        )
+        previous = st.session_state.get("experiment_answer")
+        if previous and previous[0] != scope:
+            st.session_state.pop("experiment_answer")
+        st.caption(f"Questions, scenario settings, and queried monthly summaries are sent to {provider}.")
+        with st.form("experiment_question"):
+            question = st.text_input("Question", max_chars=1000,
+                                     placeholder="How did household affordability change over time?")
+            submitted = st.form_submit_button("Ask")
+        if submitted and question.strip():
+            st.session_state.pop("experiment_answer", None)
+            try:
+                from openai import APIError, OpenAI
+            except ImportError:
+                st.error("Install analysis/requirements.txt to enable the assistant.")
+            else:
+                metadata = {"availability": "Saved CSV exports have no verified run settings."}
+                if live:
+                    with ZipFile(BytesIO(st.session_state.bundle)) as archive:
+                        metadata = {}
+                        for name in frames:
+                            with archive.open(f"{name}-{seed}/experiment.json") as manifest:
+                                metadata[name] = json.load(manifest)
+                    metadata["seed_count"] = count
+                    sources = {name: f"{name}-{{seed}}/statistics.csv in the experiment download"
+                               for name in frames}
+                else:
+                    sources = {name: path.name for name, path in saved_sources.items()}
+                metric_keys = {key for view, keys in VIEWS.items() if view != "Person" for key in keys}
+                metrics = {key: {"label": label(key), "unit": (
+                    "fraction" if key in RATES else "index" if key == "gini_coefficient"
+                    else "count" if key in COUNTS else "USD"
+                )} for key in sorted(metric_keys)}
+                experiment = ExperimentData(frames, sources, metadata, live, metrics,
+                                            snapshots=groups[2] if live else None)
+                try:
+                    options = {"api_key": api_key, "max_retries": 0}
+                    if gemini_key:
+                        options["base_url"] = "https://generativelanguage.googleapis.com/v1beta/openai/"
+                    default_model = "gemini-3.5-flash-lite" if gemini_key else "gpt-5.4-mini"
+                    model = os.getenv("WHATIF_GEMINI_MODEL" if gemini_key else "WHATIF_ASSISTANT_MODEL",
+                                      default_model)
+                    with st.spinner("Querying experiment results…"), OpenAI(**options) as client:
+                        answer, evidence = answer_question(
+                            client, model, question.strip(), experiment, gemini=bool(gemini_key)
+                        )
+                    st.session_state.experiment_answer = (scope, question.strip(), answer, evidence)
+                except APIError:
+                    st.error(f"The request to {provider} failed. Check the API key, model access, quota, and connectivity.")
+                except RuntimeError as error:
+                    st.error(str(error))
+        if previous := st.session_state.get("experiment_answer"):
+            _, asked, answer, evidence = previous
+            st.text(asked)
+            st.text(answer)
+            for name, result in evidence:
+                st.markdown(f"**[{result['evidence_id']}] {result.get('label', 'Experiment settings and metrics')}**")
+                if name == "catalog":
+                    st.json(result, expanded=False)
+                else:
+                    st.caption(f"{result['unit']} · " + " · ".join(
+                        f"{scenario}: {path}" for scenario, path in result["sources"].items()
+                    ))
+                    if "definition" in result:
+                        st.caption(result["definition"])
+                    st.dataframe(pd.DataFrame(result["rows"]), hide_index=True)
 
 modes = {"households" in df for df in frames.values()}
 if len(modes) > 1:

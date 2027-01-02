@@ -39,6 +39,18 @@ python3 -m venv .venv
 
 Open [localhost:8501](http://127.0.0.1:8501) and select **Households** to explore the example above. Under **Saved results**, choose `medicare.csv` and `universal_healthcare.csv` to compare public spending and out-of-pocket costs.
 
+## Ask questions about an experiment
+
+Open **Ask this experiment** above the charts to ask questions such as “How did household affordability change over time?” or “Which starting employment group benefited most?” The assistant uses read-only queries to retrieve simulation metrics and includes the tables and source files behind its answers.
+
+![WhatIf experiment assistant answering a question about which starting employment group benefited most, with the supporting comparison table](docs/images/experiment_assistant.png)
+
+*In this one-seed example, adults who started out unemployed had the largest average gain in personal net worth among the groups with results.*
+
+Set `GEMINI_API_KEY` or `OPENAI_API_KEY` in the terminal before starting Streamlit. The dashboard uses Gemini when both keys are set. The selected provider receives your question, available scenario settings, and queried summaries. See the [assistant setup guide](docs/experiments.md#ask-this-experiment) for model settings.
+
+Use saved results for questions about aggregate indicators. Run a new comparison to ask about starting employment groups or compare outcomes across matched seeds. To isolate a policy's effect, change only that policy between scenarios.
+
 ## Run your own experiment
 
 Install CMake 3.16 or newer and a C++20 compiler. In a second terminal, build from the repository root. The dashboard looks for its runner in `build/`.
@@ -54,6 +66,13 @@ cmake --build build --parallel
 4. Open **Monthly data & downloads** and choose **Download complete experiment** to save both scenarios, every seed and the tracked histories. Unzip it before replay. Individual CSV downloads are still available.
 
 With multiple seeds, the charts show monthly averages and 95% confidence intervals for each scenario’s mean. The live comparison table reports the average final-month difference across matched seeds (second scenario minus first) and its 95% Student t confidence interval. The interval requires at least two pairs.
+
+The live comparison includes a **Who is better off?** table for adults grouped by
+their starting employment status. It compares their final personal net worth
+across matched scenarios. Better or worse means a difference greater than $100.
+Each seed has equal weight, and intervals describe uncertainty across seeds.
+The table counts people who die or emigrate in either scenario separately.
+Personal net worth excludes shared household balances.
 
 ### Model mortality
 
@@ -140,10 +159,3 @@ and emigrants. Incoming and outgoing assets include personal assets, savings and
 joint savings. Debt includes personal and joint liabilities. The starting-cohort
 columns count original residents still present and sum their monthly income.
 Population and total income cover all current residents. Traces end at emigration.
-
-The live comparison includes a **Who is better off?** table for adults grouped by
-their starting employment status. It compares their final personal net worth
-across matched scenarios. Better or worse means a difference greater than $100.
-Each seed has equal weight, and intervals describe uncertainty across seeds.
-The table counts people who die or emigrate in either scenario separately.
-Personal net worth excludes shared household balances.
